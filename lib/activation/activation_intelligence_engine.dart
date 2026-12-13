@@ -105,6 +105,7 @@ class ActivationIntelligenceEngine {
             !service.contains('غير مسجل') &&
             !service.contains('خارج الخدمة')) ||
         service.contains('in service') ||
+        service.contains('in_service') ||
         service.contains('state_in_service');
     final radioOff = service.contains('متوقف') ||
         service.contains('power_off');
