@@ -79,9 +79,10 @@ void main() {
     expect(find.text('مركز إصلاح ظهور الشريحة'), findsOneWidget);
 
     for (final label in [
-      'فتح إعدادات شرائح SIM',
+      'Dual SIM Settings',
+      'IMS Settings',
+      'APN Settings',
       'فتح اختيار مشغل الشبكة',
-      'فتح إعدادات APN',
     ]) {
       final action = find.text(label);
       await tester.scrollUntilVisible(action, 240);
