@@ -28,14 +28,16 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 - Original Toolkit Moto SVG brand mark plus Android adaptive and legacy vector launcher icons.
 - SIM visibility recovery guidance with per-slot SIM state, and shortcuts to Android SIM, network-operator, APN, and wireless settings. The app refreshes diagnostics when returning from system settings.
 - Kotlin Android telephony bridge.
-- Reads SIM presence/state and network service registration where Android permits.
+- Reads SIM presence/state and network service registration per active subscription where Android permits.
+- Shows registered operator name/code, voice/data network types, and roaming status for each active SIM.
+- Requests approximate location only when the user enables network diagnostics, because Android gates portions of service-state data behind this permission; the app does not request precise location or use location for tracking.
 - Reports carrier privileges and UICC visibility where available.
 - Displays the published Yemen Mobile APN profile and VoLTE activation instructions.
 
 ## Android and SIM limitations
 
 - A SIM reporting READY means the card is ready for the handset; it does not prove that the operator has registered the line.
-- Android does not expose all radio, IMS, UICC, or SIM application details to ordinary third-party apps.
+- Android does not expose the exact network registration reject cause, all radio, IMS, UICC, or SIM application details to ordinary third-party apps.
 - ICCID, IMSI, authentication keys, raw UICC files, and privileged SIM commands may require carrier privileges or system permissions.
 - The app does not write subscriber identities, authentication secrets, or carrier provisioning data; it does not clone a SIM or bypass network restrictions.
 - VoLTE must be verified from the carrier's provisioning and the handset's actual IMS registration state. A visible LTE icon alone is not proof of VoLTE.
