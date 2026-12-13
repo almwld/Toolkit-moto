@@ -144,7 +144,7 @@ class ToolkitHome extends StatefulWidget {
   State<ToolkitHome> createState() => _ToolkitHomeState();
 }
 
-class _ToolkitHomeState extends State<ToolkitHome> {
+class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   static const _channel = MethodChannel('com.toolkitmoto/telephony');
   int _tab = 0;
   SimMode _mode = SimMode.cardInfo;
@@ -155,7 +155,35 @@ class _ToolkitHomeState extends State<ToolkitHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshDiagnostics());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshDiagnostics();
+    }
+  }
+
+  Future<void> _openSystemSettings(String method) async {
+    try {
+      await _channel.invokeMethod<bool>(method);
+      if (!mounted) return;
+      setState(() => _operation = 'تم فتح إعدادات Android؛ ارجع إلى التطبيق لإعادة الفحص.');
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = error.message ?? 'تعذر فتح إعدادات Android.');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _operation = 'إجراء إعدادات الهاتف غير متاح في هذا البناء.');
+    }
   }
 
   Future<void> _refreshDiagnostics() async {
@@ -219,7 +247,7 @@ class _ToolkitHomeState extends State<ToolkitHome> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage()];
+    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage()];
     return Scaffold(
       appBar: AppBar(
         leading: const Padding(
@@ -243,6 +271,7 @@ class _ToolkitHomeState extends State<ToolkitHome> {
           NavigationDestination(icon: Icon(Icons.tune), label: 'الأوضاع'),
           NavigationDestination(icon: Icon(Icons.settings), label: 'التهيئة'),
           NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), label: 'التشخيص'),
+          NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'إصلاح الشريحة'),
         ],
       ),
     );
@@ -374,6 +403,81 @@ class _ToolkitHomeState extends State<ToolkitHome> {
           ),
         ],
       );
+
+  Widget _repairPage() {
+    final simMissing = !_diagnostics.simPresent;
+    final simState = _diagnostics.simState;
+    final advice = simMissing || simState == 'لا توجد شريحة'
+        ? 'الهاتف لا يكتشف بطاقة SIM حالياً. أوقف الهاتف، أخرج الشريحة وأعد تركيبها بالاتجاه الصحيح، وافحص الدرج ونظافة نقاط التلامس دون سوائل أو أدوات معدنية. شغّل الهاتف ثم أعد الفحص.'
+        : simState == 'خطأ في قراءة البطاقة'
+            ? 'النظام يبلغ عن خطأ في قراءة البطاقة. أعد تركيبها بعد إطفاء الهاتف. إذا تكرر الخطأ، اختبر الشريحة في هاتف آخر أو اطلب استبدالها من المشغّل.'
+            : simState == 'تتطلب PIN'
+                ? 'أدخل رمز PIN الصحيح من مالك الخط. لا تخمّن الرمز؛ المحاولات الخاطئة قد تنقل الشريحة إلى طلب PUK.'
+                : simState == 'تتطلب PUK'
+                    ? 'توقف عن المحاولة واطلب رمز PUK من يمن موبايل أو من غلاف الشريحة. لا تخمّن الرمز.'
+                    : simState == 'مقفلة على الشبكة'
+                        ? 'الشريحة أو الجهاز يعرض قفلاً شبكياً. يلزم التحقق من المشغّل أو مزود الجهاز؛ لا يمكن للتطبيق تجاوز القفل.'
+                        : simState == 'معطلة نهائياً'
+                            ? 'النظام يعتبر الشريحة معطلة نهائياً. راجع يمن موبايل لاستبدالها أو فحص حالة الخط.'
+                            : _diagnostics.serviceState.contains('خارج الخدمة')
+                                ? 'الشريحة مقروءة لكن الهاتف غير مسجل على الشبكة. تحقق من التغطية وحالة الخط، ثم افتح اختيار مشغل الشبكة وأعد الاختيار التلقائي.'
+                                : 'ابدأ بفحص الشريحة ثم حالة تسجيل الشبكة. إذا كانت الشريحة جاهزة لكن لا توجد خدمة، افحص التغطية وحالة الخط وإعدادات المشغّل.';
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Text('مركز إصلاح ظهور الشريحة',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('تشخيص موجّه وإصلاحات آمنة من خلال إعدادات الهاتف. لا يستطيع التطبيق إصلاح تلف الشريحة مادياً أو تغيير حالة الخط لدى المشغّل.'),
+        const SizedBox(height: 14),
+        _statusTile(Icons.sim_card, 'اكتشاف SIM',
+            _diagnostics.simPresent ? 'الهاتف اكتشف البطاقة' : 'الهاتف لا يؤكد اكتشاف البطاقة',
+            _diagnostics.simPresent ? Colors.greenAccent : Colors.orangeAccent),
+        _statusTile(Icons.verified, 'حالة البطاقة', simState, Colors.tealAccent),
+        _statusTile(Icons.cell_tower, 'حالة الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('الإجراء المقترح', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+              const SizedBox(height: 8),
+              Text(advice),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _busy ? null : _refreshDiagnostics,
+                icon: const Icon(Icons.manage_search),
+                label: const Text('إعادة فحص الشريحة الآن'),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _openSystemSettings('openSimSettings'),
+          icon: const Icon(Icons.sim_card),
+          label: const Text('فتح إعدادات شرائح SIM'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _openSystemSettings('openNetworkSettings'),
+          icon: const Icon(Icons.network_cell),
+          label: const Text('فتح اختيار مشغل الشبكة'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _openSystemSettings('openApnSettings'),
+          icon: const Icon(Icons.settings_ethernet),
+          label: const Text('فتح إعدادات APN'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _openSystemSettings('openWirelessSettings'),
+          icon: const Icon(Icons.wifi_tethering),
+          label: const Text('فتح إعدادات الشبكات والاتصال'),
+        ),
+        const SizedBox(height: 12),
+        const Text('لمنع تعطيل الخط: لا تدخل PIN أو PUK بالتخمين، ولا تستخدم أوامر SIM مجهولة. عند ظهور CARD_IO_ERROR أو استمرار عدم الاكتشاف بعد إعادة التركيب، يلزم فحص الشريحة والدرج لدى فني أو المشغّل.'),
+      ],
+    );
+  }
 
   Widget _statusTile(IconData icon, String title, String value, Color color) => Card(
         child: ListTile(
