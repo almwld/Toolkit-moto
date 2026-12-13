@@ -1,0 +1,23 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:toolkit_moto/main.dart';
+
+void main() {
+  testWidgets('shows the three connected application sections', (tester) async {
+    await tester.pumpWidget(const ToolkitMotoApp());
+
+    expect(find.text('الأوضاع'), findsOneWidget);
+    expect(find.text('التهيئة'), findsOneWidget);
+    expect(find.text('التشخيص'), findsOneWidget);
+    expect(find.text('أوضاع الشريحة'), findsOneWidget);
+  });
+
+  testWidgets('opens a selected mode configuration', (tester) async {
+    await tester.pumpWidget(const ToolkitMotoApp());
+
+    await tester.tap(find.text('GSM / LTE'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تهيئة GSM / LTE'), findsOneWidget);
+    expect(find.text('قراءة الشريحة من الهاتف'), findsOneWidget);
+  });
+}
