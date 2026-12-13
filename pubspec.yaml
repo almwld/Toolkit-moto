@@ -1,5 +1,5 @@
 name: toolkit_moto
-description: SIM Toolkit diagnostics and compatible external smart-card reader companion.
+description: Android SIM and SIM Toolkit diagnostics for the SIM installed in the handset.
 publish_to: 'none'
 version: 0.1.0+1
 environment:
