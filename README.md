@@ -26,7 +26,7 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 
 - Four Flutter sections: modes, configuration, diagnostics, and guided SIM recovery.
 - Original Toolkit Moto SVG brand mark plus Android adaptive and legacy vector launcher icons.
-- SIM visibility recovery guidance with per-slot SIM state, and shortcuts to Android SIM, network-operator, APN, and wireless settings. The app refreshes diagnostics when returning from system settings.
+- SIM visibility recovery guidance with per-slot SIM state. Independent Dual SIM Settings, IMS Settings, and APN Settings actions are provided; APN launch passes the selected active subscription and slot where Android supports those extras. The app refreshes diagnostics when returning from system settings.
 - Kotlin Android telephony bridge.
 - Hardware identity screen reads handset manufacturer, brand, model, board, hardware name, Android version, SDK, and radio/baseband version exposed by Android.
 - Reads SIM presence/state and network service registration per active subscription where Android permits.
