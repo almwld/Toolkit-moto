@@ -1,35 +1,69 @@
 # Toolkit Moto
 
-Universal SIM Toolkit companion for Android, with optional external smart-card reader support.
+Android SIM diagnostics companion for a Yemen Mobile 4G/VoLTE SIM installed in the phone. The primary workflow uses the handset's internal SIM slot; no USB OTG reader is required.
 
-## Product scope
+## Target device and network
 
-The app is organized into three connected screens:
+- Initial handset target: Motorola XT2413V (moto g play 2024).
+- Operator profile: Yemen Mobile 4G LTE and VoLTE.
+- The app reads only information exposed by the Android build and active subscription. LTE capability does not by itself prove that Yemen Mobile VoLTE is provisioned or enabled on this handset.
 
-1. **Modes** — discover available SIM/STK capabilities and present only modes reported by the active card or system.
-2. **Configuration** — collect mode-specific, validated parameters. Sensitive subscriber credentials are never requested or stored by default.
-3. **Status & Diagnostics** — show card detection, Android telephony state, reader connectivity, supported operations, and verified results.
+## Yemen Mobile 4G settings
 
-## Compatibility architecture
+Yemen Mobile's published 4G guide lists these APN values:
 
-- Android integration: Android Telephony and SIM Toolkit APIs where exposed by the device and OS.
-- External readers: USB host/OTG reader abstraction; concrete drivers are added only for documented, supported reader protocols.
-- Card profiles: capability-based adapters, not assumptions based on brand names.
-- Unsupported operations must be reported as unsupported; the UI must never display a successful activation unless a real response verifies it.
+| Setting | Value |
+| --- | --- |
+| APN | `ymdata` |
+| Username | `ymdata` |
+| Password | `ymdata` |
 
-## Security and carrier boundaries
+If needed, enter them manually under Android Settings > Network & internet / SIMs > Access Point Names. Menu wording varies by Android build. This app does not silently change carrier APN settings.
 
-This project is for legitimate SIM/STK diagnostics and interoperability with cards and readers the operator is authorized to use. It does not implement carrier-lock circumvention, cloning, subscriber-identity substitution, or unauthorized writing of IMSI/authentication keys. Android apps also cannot assume direct access to the SIM electrical interface or privileged STK commands.
+Yemen Mobile states that customers can request VoLTE activation by sending `VoLTE` to `123` free of charge. Availability also depends on 4G coverage, a 4G-capable SIM, carrier provisioning, and handset firmware support.
 
-## Initial implementation plan
+## Current implementation
 
-- [ ] Flutter app shell with the three connected screens
-- [ ] Android platform channel for permitted telephony/STK status
-- [ ] USB reader discovery abstraction
-- [ ] Capability-based card/reader profile model
-- [ ] Validation, operation result model, and diagnostic log
-- [ ] Device compatibility matrix and tests
+- Four Flutter sections: modes, configuration, diagnostics, and guided SIM recovery.
+- Original Toolkit Moto SVG brand mark plus Android adaptive and legacy vector launcher icons.
+- SIM visibility recovery guidance with per-slot SIM state. Independent Dual SIM Settings, IMS Settings, and APN Settings actions are provided; APN launch passes the selected active subscription and slot where Android supports those extras. The app refreshes diagnostics when returning from system settings.
+- Kotlin Android telephony bridge.
+- Hardware identity screen reads handset manufacturer, brand, model, board, hardware name, Android version, SDK, and radio/baseband version exposed by Android.
+- Reads SIM presence/state and network service registration per active subscription where Android permits.
+- Shows registered operator name/code, voice/data network types, and roaming status for each active SIM.
+- Requests approximate location only when the user enables network diagnostics, because Android gates portions of service-state data behind this permission; the app does not request precise location or use location for tracking.
+- Reports carrier privileges and UICC visibility where available.
+- Displays the published Yemen Mobile APN profile and VoLTE activation instructions.
+- ICCID Mode accepts a seven-digit IMSI prefix, but does not alter subscriber identity or claim activation when the interposer protocol is unavailable.
+- Hardware support is designed around per-device adapters; there is no assumed universal Configure command.
 
-## Repository status
+## Hardware adapter support
 
-This repository is currently at the project-bootstrap stage. Hardware-specific support requires the exact reader model, protocol documentation, and tests on the target phone.
+See [Hardware Adapter Registry](docs/HARDWARE_ADAPTER_REGISTRY.md). Each interposer requires its own verified identity, supported Android transport, vendor SDK or authorized protocol specification, command/response parser, and independent network-registration verification.
+
+The app now includes a Hardware screen that reads the handset manufacturer/model and radio version from Android. The marking `ZL8322XBG3` is displayed as user-reported hardware information, not as a verified complete interposer model. The accessory manufacturer and full commercial model remain unknown: Android's ordinary telephony API cannot identify a passive SIM interposer through the internal SIM slot. Its vendor/product mapping and protocol are not yet established, so Configure remains safely disabled for it. This prevents a guessed APDU or unrelated device command from being sent.
+
+## Configuration catalog
+
+The Hardware screen catalogs the supported diagnostic/configuration areas: SIM/UICC/eUICC visibility, network registration and operator, data/voice network type, APN guidance, VoLTE/IMS guidance, Android SIM Toolkit (STK), and vendor-specific adapter Configure. Read-only diagnostics and user-mediated Android settings are distinguished from privileged writes. APN values are shown for manual entry; the app does not silently alter carrier settings or force radio modes.
+
+## Android and SIM limitations
+
+- A SIM reporting READY means the card is ready for the handset; it does not prove that the operator has registered the line.
+- Android does not expose the exact network registration reject cause, all radio, IMS, UICC, or SIM application details to ordinary third-party apps.
+- ICCID, IMSI, authentication keys, raw UICC files, and privileged SIM commands may require carrier privileges or system permissions.
+- The app does not write subscriber identities, authentication secrets, or carrier provisioning data; it does not clone a SIM or bypass network restrictions.
+- VoLTE must be verified from the carrier's provisioning and the handset's actual IMS registration state. A visible LTE icon alone is not proof of VoLTE.
+
+## Build status
+
+GitHub Actions generates the Android host project, restores the committed Kotlin telephony bridge, manifest, and native resources, then builds debug and release APKs split by ABI. A downloadable APK is available only after the latest workflow run succeeds and publishes its artifact. Compilation does not verify carrier provisioning or device-specific VoLTE behavior. An ordinary third-party app cannot directly toggle protected radio settings, force SIM registration, write carrier profiles, unlock a SIM, or repair physical card/reader faults; the recovery center guides the user through supported Android settings and safe physical checks.
+
+## Development checks
+
+```bash
+flutter pub get
+dart format lib test
+flutter analyze
+flutter test
+```
