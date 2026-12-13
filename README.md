@@ -67,3 +67,10 @@ dart format lib test
 flutter analyze
 flutter test
 ```
+
+
+## Activation Intelligence Engine
+
+The app includes an evidence-based activation assistant that evaluates SIM readiness, cellular registration, and mobile-data state independently. It deliberately does not recommend APN changes to fix a failed cellular registration. The assistant can refresh diagnostics and open supported Android settings pages; carrier provisioning, privileged radio changes, IMS internals, and SIM identity writes remain blocked unless the OS/vendor/carrier explicitly authorizes them.
+
+Android platform capability reporting is version-aware and reports telephony/subscription availability, settings entry points, carrier privileges, and whether the app has APN-write authorization. The app does not attempt hidden API or root workarounds.
