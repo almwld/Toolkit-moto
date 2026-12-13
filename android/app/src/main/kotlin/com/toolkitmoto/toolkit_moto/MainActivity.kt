@@ -197,7 +197,6 @@ class MainActivity : FlutterActivity() {
                     "available" to true,
                     "simPresent" to simPresent,
                     "simSlots" to simSlots,
-            "subscriptions" to emptyList<Map<String, Any>>(),
                     "simState" to simStateLabel(simState),
                     "serviceState" to serviceStateLabel,
                     "dataNetworkType" to dataNetworkTypeLabel,
