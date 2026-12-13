@@ -38,7 +38,7 @@ The bridge intentionally does not return ICCID, IMSI, phone number, IMEI, Ki, OP
 
 ## Build integration caveat
 
-This branch started without a generated Android host project. The Kotlin bridge and manifest are committed as integration sources, but the Flutter Android Gradle host and wrapper still need to be generated with Flutter tooling before APK compilation. The CI workflow currently validates Dart source and widget tests only; it does not claim an Android APK build.
+This branch keeps the Kotlin bridge, manifest, and custom launcher resources as source. CI generates a standard Flutter Android host, restores these native files and resources, and compiles debug/release APKs. The generated host is currently a CI build product rather than a committed Gradle project.
 
 
 ## LTE / VoLTE verification
@@ -47,4 +47,11 @@ The bridge reports Android's current data network type (for example LTE/4G or NR
 
 ## Android build pipeline
 
-GitHub Actions generates the standard Flutter Android host during CI, restores the committed Kotlin bridge and manifest, then builds split-ABI debug and release APKs. APKs are uploaded as the `toolkit-moto-android-apks` workflow artifact. A successful CI build confirms compilation, not device-specific carrier provisioning or live VoLTE behavior.
+GitHub Actions generates the standard Flutter Android host during CI, restores the committed Kotlin bridge, manifest, and custom vector launcher assets, then builds split-ABI debug and release APKs. APKs are uploaded as the `toolkit-moto-android-apks` workflow artifact. A successful CI build confirms compilation, not device-specific carrier provisioning or live VoLTE behavior.
+
+## Branding assets
+
+- Editable vector source: `assets/branding/toolkit_moto_icon.svg`.
+- Android adaptive icon: `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`.
+- Pre-Android 8 fallback: vector drawables under `mipmap/`.
+- CI removes generated scaffold PNG launcher defaults after restoring the custom resources, so the app uses the Toolkit Moto mark.
