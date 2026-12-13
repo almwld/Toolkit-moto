@@ -47,6 +47,7 @@ enum SimMode {
   yemenMobileProfile,
   volte,
   refresh,
+  iccidMode,
 }
 
 extension SimModeLabel on SimMode {
@@ -59,6 +60,7 @@ extension SimModeLabel on SimMode {
         SimMode.yemenMobileProfile => 'إعداد يمن موبايل 4G',
         SimMode.volte => 'التحقق من VoLTE',
         SimMode.refresh => 'إعادة فحص الشريحة',
+        SimMode.iccidMode => 'ICCID Mode',
       };
 
   String get detail => switch (this) {
@@ -70,6 +72,7 @@ extension SimModeLabel on SimMode {
         SimMode.yemenMobileProfile => 'قيم APN المنشورة لشبكة يمن موبايل، لإدخالها يدوياً عند الحاجة.',
         SimMode.volte => 'إرشادات طلب تفعيل VoLTE وحدود التحقق من IMS في تطبيق عادي.',
         SimMode.refresh => 'إعادة قراءة معلومات البطاقة والشبكة من Android.',
+        SimMode.iccidMode => 'إدخال بادئة IMSI من 7 أرقام والتحقق منها دون تعديل هوية الشريحة.',
       };
 }
 
@@ -276,6 +279,53 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
       _tab = 1;
       _operation = 'تم اختيار: ${mode.label}';
     });
+    if (mode == SimMode.iccidMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showIccidImsiDialog();
+      });
+    }
+  }
+
+  Future<void> _showIccidImsiDialog() async {
+    final controller = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: AlertDialog(
+          title: const Text('Input 7 digits IMSI'),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              autofocus: true,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 7,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(hintText: '*******0', counterText: ''),
+              validator: (value) => value != null && RegExp(r'^\d{7}$').hasMatch(value)
+                  ? null
+                  : 'Enter exactly 7 digits',
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: () {
+                if (!(formKey.currentState?.validate() ?? false)) return;
+                _imsiPrefixController.text = controller.text;
+                Navigator.of(dialogContext).pop();
+                _checkImsiPrefix();
+              },
+              child: const Text('موافق'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
   }
 
   @override
@@ -416,6 +466,25 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
             ),
           if (_mode == SimMode.refresh)
             const Text('اضغط زر إعادة القراءة لتحديث حالة الشريحة وخدمة الشبكة.'),
+          if (_mode == SimMode.iccidMode) ...[
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text(
+                  'يتيح هذا الوضع إدخال بادئة IMSI والتحقق من القراءة التي يسمح بها Android. لا يكتب التطبيق IMSI ولا يرسل أوامر تفعيل إلى القطعة؛ يلزم بروتوكول موثق ومصرح به للقطعة قبل إضافة هذا الاتصال.',
+                ),
+              ),
+            ),
+            TextField(
+              controller: _imsiPrefixController,
+              keyboardType: TextInputType.number,
+              maxLength: 7,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(labelText: 'بادئة IMSI (7 أرقام)', hintText: '0101000'),
+            ),
+            FilledButton(onPressed: _imsiBusy ? null : _checkImsiPrefix, child: const Text('التحقق من البادئة')),
+            _statusTile(Icons.fingerprint, 'نتيجة التحقق', _imsiResult, Colors.tealAccent),
+          ],
           if (_diagnostics.error != null)
             _statusTile(Icons.info_outline, 'ملاحظة النظام',
                 _diagnostics.error!, Colors.orangeAccent),
