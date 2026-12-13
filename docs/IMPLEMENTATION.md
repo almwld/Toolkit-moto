@@ -61,3 +61,8 @@ GitHub Actions generates the standard Flutter Android host during CI, restores t
 The Flutter app exposes a guided recovery section with per-logical-slot card presence/state, safe troubleshooting advice for absent cards, card I/O errors, PIN/PUK prompts, network lock, and out-of-service states. Native MethodChannel actions open Android SIM settings, network-operator selection, APN settings, and wireless settings. Diagnostics refresh automatically when the app resumes from Settings.
 
 These are user-mediated system-settings actions, not privileged radio or UICC writes. Direct network-selection changes, APN writes, IMS provisioning, SIM unlock, and secure-element commands remain unavailable to an ordinary app unless the OS grants the required privileged/carrier permissions. Physical card/reader faults and carrier-side suspension require service intervention.
+
+
+## ICCID Mode configuration gate
+
+The app presents the vendor-style seven-digit IMSI-prefix dialog and a Configure action. The native bridge validates the input, then returns an explicit `INTERPOSER_PROTOCOL_UNAVAILABLE` result until the exact interposer model has a verified vendor SDK/protocol and supported Android transport. No guessed APDU, subscriber-identity write, modem/NV command, or simulated activation is performed. A successful configuration must be followed by a fresh Android service-registration check; SIM READY alone is not network registration.
