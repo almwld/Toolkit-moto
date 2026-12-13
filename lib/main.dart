@@ -12,6 +12,9 @@ class ToolkitMotoApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Toolkit Moto',
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: teal, brightness: Brightness.dark),
@@ -210,6 +213,10 @@ class _ToolkitHomeState extends State<ToolkitHome> {
     final pages = [_modesPage(), _configurationPage(), _diagnosticsPage()];
     return Scaffold(
       appBar: AppBar(
+        leading: const Padding(
+          padding: EdgeInsets.all(12),
+          child: Icon(Icons.sim_card_rounded, color: Color(0xFF42D6C4)),
+        ),
         title: const Text('Toolkit Moto'),
         actions: [
           IconButton(
