@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'diagnostics/android_diagnostics_port.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const ToolkitMotoApp());
@@ -188,6 +189,8 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   bool _deviceIdentityBusy = false;
   bool _busy = false;
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
+  DiagnosticReport? _fullDiagnosticReport;
+  bool _fullDiagnosticBusy = false;
 
   @override
   void initState() {
@@ -659,6 +662,27 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _runFullDiagnostics() async {
+    setState(() => _fullDiagnosticBusy = true);
+    try {
+      final report = await AndroidMethodChannelDiagnosticsPort()
+          .runFullDiagnostics(preferredSlotIndex: 0);
+      if (!mounted) return;
+      setState(() => _fullDiagnosticReport = report);
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر فحص التشخيص: ${error.code} — ${error.message ?? "غير متاح"}');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _operation = 'جسر التشخيص غير موجود في هذا البناء؛ أعد بناء التطبيق.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'فشل فحص التشخيص: $error');
+    } finally {
+      if (mounted) setState(() => _fullDiagnosticBusy = false);
+    }
+  }
+
   Future<void> _checkImsiPrefix() async {
     final prefix = _imsiPrefixController.text.trim();
     if (!RegExp(r'^\d{7}$').hasMatch(prefix)) {
@@ -895,6 +919,40 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
             label: const Text('طلب أذونات تشخيص الشريحة والشبكة'),
+          ),
+        ],
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: _fullDiagnosticBusy ? null : _runFullDiagnostics,
+          icon: _fullDiagnosticBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.fact_check_outlined),
+          label: Text(_fullDiagnosticBusy ? 'جارٍ إعداد التقرير...' : 'تشغيل التشخيص المستقل الكامل'),
+        ),
+        if (_fullDiagnosticReport != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('معيار القبول', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  ..._fullDiagnosticReport!.criteria.map((criterion) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text('${criterion.title}: ${criterion.status.name} — ${criterion.evidence}'),
+                  )),
+                  const Divider(),
+                  Text('DiagnosticSnapshot JSON', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 6),
+                  SelectableText(
+                    _fullDiagnosticReport!.toPrettyJson(),
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 12),
