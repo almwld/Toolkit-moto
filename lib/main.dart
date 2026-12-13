@@ -176,6 +176,9 @@ class ToolkitHome extends StatefulWidget {
 class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   static const _channel = MethodChannel('com.toolkitmoto/telephony');
   int _tab = 0;
+  final TextEditingController _imsiPrefixController = TextEditingController(text: '0101000');
+  String _imsiResult = 'لم يتم الفحص بعد';
+  bool _imsiBusy = false;
   SimMode _mode = SimMode.cardInfo;
   SimDiagnostics _diagnostics = SimDiagnostics.unavailable();
   bool _busy = false;
@@ -191,6 +194,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _imsiPrefixController.dispose();
     super.dispose();
   }
 
@@ -276,7 +280,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage()];
+    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage(), _imsiPage()];
     return Scaffold(
       appBar: AppBar(
         leading: const Padding(
@@ -301,6 +305,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           NavigationDestination(icon: Icon(Icons.settings), label: 'التهيئة'),
           NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), label: 'التشخيص'),
           NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'إصلاح الشريحة'),
+          NavigationDestination(icon: Icon(Icons.fingerprint), label: 'IMSI'),
         ],
       ),
     );
@@ -560,6 +565,135 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
       ],
     );
   }
+
+  Future<void> _checkImsiPrefix() async {
+    final prefix = _imsiPrefixController.text.trim();
+    if (!RegExp(r'^\\d{7}
+        child: ListTile(
+          leading: Icon(icon, color: color),
+          title: Text(title),
+          subtitle: Text(value),
+        ),
+      );
+
+  Widget _diagnosticsPage() => ListView(padding: const EdgeInsets.all(18), children: [
+        Text('حالة الشريحة والشبكة', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 14),
+        _statusTile(
+          Icons.sim_card,
+          'وجود بطاقة SIM',
+          _diagnostics.available
+              ? (_diagnostics.simPresent ? 'تم اكتشاف بطاقة' : 'لم يتم اكتشاف بطاقة')
+              : 'بانتظار صلاحية/تكامل Android',
+          _diagnostics.simPresent ? Colors.greenAccent : Colors.orangeAccent,
+        ),
+        _statusTile(Icons.verified_user_outlined, 'حالة SIM', _diagnostics.simState, Colors.tealAccent),
+        _statusTile(Icons.cell_tower, 'التسجيل على الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        ..._diagnostics.subscriptions.map((sub) => _statusTile(
+              Icons.network_check,
+              'SIM ${sub['slot']} — ${sub['carrier']}',
+              '${sub['serviceState']} | ${(sub['registeredOperator'] as String).isEmpty ? 'لا يوجد مشغّل مسجل' : sub['registeredOperator']}',
+              sub['serviceState'] == 'مسجل على الشبكة' ? Colors.greenAccent : Colors.orangeAccent,
+            )),
+        _statusTile(Icons.signal_cellular_alt, 'نوع شبكة البيانات', _diagnostics.dataNetworkType, Colors.lightBlueAccent),
+        _statusTile(Icons.call, 'تسجيل IMS / VoLTE', 'غير متاح لصلاحيات هذا التطبيق؛ يلزم تحقق من النظام والمشغّل', Colors.orangeAccent),
+        _statusTile(Icons.business, 'مشغل الشبكة', _diagnostics.carrier, Colors.purpleAccent),
+        _statusTile(Icons.numbers, 'منفذ SIM', _diagnostics.slot?.toString() ?? 'غير متاح', Colors.blueGrey),
+        _statusTile(Icons.lock_outline, 'إذن قراءة حالة الهاتف',
+            _diagnostics.permissionGranted ? 'ممنوح' : 'غير ممنوح', Colors.orangeAccent),
+        _statusTile(Icons.verified_user, 'امتيازات شركة الاتصالات',
+            _diagnostics.carrierPrivileges ? 'موجودة' : 'غير ممنوحة لهذا التطبيق', Colors.tealAccent),
+        _statusTile(Icons.sim_card_outlined, 'بطاقات UICC المرئية',
+            '${_diagnostics.uiccCardsCount < 0 ? 'غير متاح بصلاحية التطبيق' : '${_diagnostics.uiccCardsCount} بطاقة'}', Colors.lightBlueAccent),
+        _statusTile(Icons.phonelink, 'eUICC',
+            _diagnostics.euiccPresent ? 'موجودة' : 'غير مكتشفة', Colors.purpleAccent),
+        _statusTile(Icons.admin_panel_settings, 'صلاحية تفاصيل البطاقة',
+            _diagnostics.uiccInfoAccess, Colors.orangeAccent),
+        _statusTile(Icons.receipt_long, 'آخر عملية', _operation, Colors.amber),
+        if (_diagnostics.error != null)
+          _statusTile(Icons.info_outline, 'ملاحظة النظام', _diagnostics.error!, Colors.orangeAccent),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _busy ? null : _refreshDiagnostics,
+          icon: _busy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.refresh),
+          label: Text(_busy ? 'جارٍ الفحص...' : 'تحديث القراءة'),
+        ),
+        if (!_diagnostics.permissionGranted) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _requestPermission,
+            icon: const Icon(Icons.security),
+            label: const Text('طلب أذونات تشخيص الشريحة والشبكة'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        const Text(
+          'مهم: "جاهزة" تعني أن البطاقة جاهزة لدى الهاتف، ولا تعني وحدها أن المشغّل سجّل الخط. حالة التسجيل تُقرأ بصورة منفصلة من خدمة الشبكة. ظهور LTE لا يثبت تسجيل IMS أو عمل VoLTE؛ يلزم تحقق من النظام والمشغّل.',
+        ),
+      ]);
+}
+).hasMatch(prefix)) {
+      setState(() => _imsiResult = 'أدخل سبعة أرقام فقط.');
+      return;
+    }
+    setState(() { _imsiBusy = true; _imsiResult = 'جارٍ قراءة هوية الاشتراك المسموح بها من Android...'; });
+    try {
+      final result = await _channel.invokeMethod<String>('getSubscriberId');
+      if (!mounted) return;
+      setState(() {
+        if (result == null || result.isEmpty) {
+          _imsiResult = 'النظام لم يسمح لهذا التطبيق بقراءة IMSI. يلزم امتياز شركة الاتصالات أو تطبيق نظام معتمد.';
+        } else if (result.startsWith(prefix)) {
+          _imsiResult = 'تطابق: بادئة الإدخال تطابق بداية IMSI المقروءة.';
+        } else {
+          _imsiResult = 'لا يوجد تطابق بين البادئة المدخلة وIMSI المقروءة.';
+        }
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _imsiResult = error.message ?? 'تعذرت قراءة IMSI.');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _imsiResult = 'ميزة قراءة IMSI غير موجودة في بناء Android الحالي.');
+    } finally {
+      if (mounted) setState(() => _imsiBusy = false);
+    }
+  }
+
+  Widget _imsiPage() => ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text('التعرّف على IMSI', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          const Text('أدخل أول 7 أرقام من IMSI مثل 0101000 أو 3101500، ثم افحص التطابق مع هوية الشريحة التي يسمح Android بقراءتها.'),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _imsiPrefixController,
+            keyboardType: TextInputType.number,
+            maxLength: 7,
+            inputFormatters: const [],
+            decoration: const InputDecoration(
+              labelText: 'بادئة IMSI (7 أرقام)',
+              hintText: '0101000',
+              prefixIcon: Icon(Icons.pin),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _imsiBusy ? null : _checkImsiPrefix,
+            icon: _imsiBusy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.search),
+            label: Text(_imsiBusy ? 'جارٍ الفحص...' : 'تعرّف وتحقق'),
+          ),
+          const SizedBox(height: 14),
+          _statusTile(Icons.fingerprint, 'نتيجة التحقق', _imsiResult, Colors.tealAccent),
+          const SizedBox(height: 8),
+          const Text('لا يعرض التطبيق IMSI كاملاً ولا يغيّره أو يكتبه داخل الشريحة. القراءة قد تكون محجوبة في تطبيقات Android العادية، ولا يعني تطابق البادئة تفعيل الخط أو تسجيله على الشبكة.'),
+        ],
+      );
 
   Widget _statusTile(IconData icon, String title, String value, Color color) => Card(
         child: ListTile(
