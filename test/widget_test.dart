@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Directionality, TextDirection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toolkit_moto/main.dart';
 
