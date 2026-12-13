@@ -136,6 +136,7 @@ class SimDiagnostics {
         subscriptions: (map['subscriptions'] as List<dynamic>? ?? const [])
             .whereType<Map<dynamic, dynamic>>()
             .map((sub) => <String, dynamic>{
+                  'subscriptionId': sub['subscriptionId'] is int ? sub['subscriptionId'] as int : null,
                   'slot': sub['slot'],
                   'carrier': sub['carrier']?.toString() ?? 'غير معروف',
                   'simState': sub['simState']?.toString() ?? 'غير معروف',
@@ -185,6 +186,19 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   bool _imsiBusy = false;
   SimMode _mode = SimMode.cardInfo;
   SimDiagnostics _diagnostics = SimDiagnostics.unavailable();
+  int? _selectedSubscriptionId;
+
+  int? get _effectiveSelectedSubscriptionId {
+    final ids = _diagnostics.subscriptions
+        .map((sub) => sub['subscriptionId'])
+        .whereType<int>()
+        .toList(growable: false);
+    if (_selectedSubscriptionId != null && ids.contains(_selectedSubscriptionId)) {
+      return _selectedSubscriptionId;
+    }
+    return ids.isEmpty ? null : ids.first;
+  }
+
   Map<String, dynamic> _deviceIdentity = const {};
   bool _deviceIdentityBusy = false;
   bool _busy = false;
@@ -216,11 +230,24 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openSystemSettings(String method) async {
+  Future<void> _openSystemSettings(
+    String method, {
+    Map<String, dynamic>? arguments,
+  }) async {
     try {
-      await _channel.invokeMethod<bool>(method);
+      await _channel.invokeMethod<bool>(method, arguments);
       if (!mounted) return;
-      setState(() => _operation = 'تم فتح إعدادات Android؛ ارجع إلى التطبيق لإعادة الفحص.');
+      setState(() {
+        _operation = switch (method) {
+          'openDualSimSettings' =>
+            'تم طلب فتح إدارة الشرائح. قد يعرض النظام إعدادات الشبكة العامة إذا لم يوفر شاشة SIM مستقلة.',
+          'openImsSettings' =>
+            'تم فتح إعدادات الشبكة. ابحث داخل إعدادات SIM عن VoLTE أو 4G Calling؛ لا توجد شاشة IMS عامة مضمونة.',
+          'openApnSettings' =>
+            'تم فتح إعدادات APN للشريحة المحددة إن كان إصدار النظام يدعم تمرير معرّف الاشتراك.',
+          _ => 'تم فتح إعدادات Android؛ ارجع إلى التطبيق لإعادة الفحص.',
+        };
+      });
     } on PlatformException catch (error) {
       if (!mounted) return;
       setState(() => _operation = error.message ?? 'تعذر فتح إعدادات Android.');
@@ -605,20 +632,49 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 10),
+        DropdownButtonFormField<int>(
+          value: _effectiveSelectedSubscriptionId,
+          decoration: const InputDecoration(
+            labelText: 'الشريحة المستهدفة لإعدادات APN',
+            prefixIcon: Icon(Icons.sim_card),
+          ),
+          items: _diagnostics.subscriptions
+              .where((sub) => sub['subscriptionId'] is int)
+              .map((sub) => DropdownMenuItem<int>(
+                    value: sub['subscriptionId'] as int,
+                    child: Text(
+                      'SIM ${((sub['slot'] as int?) ?? 0) + 1} — ${sub['carrier']}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ))
+              .toList(growable: false),
+          onChanged: (value) => setState(() => _selectedSubscriptionId = value),
+        ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
-          onPressed: () => _openSystemSettings('openSimSettings'),
+          onPressed: () => _openSystemSettings('openDualSimSettings'),
           icon: const Icon(Icons.sim_card),
-          label: const Text('فتح إعدادات شرائح SIM'),
+          label: const Text('Dual SIM Settings'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _openSystemSettings('openImsSettings'),
+          icon: const Icon(Icons.cell_tower),
+          label: const Text('IMS Settings'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _effectiveSelectedSubscriptionId == null
+              ? null
+              : () => _openSystemSettings(
+                    'openApnSettings',
+                    arguments: {'subscriptionId': _effectiveSelectedSubscriptionId},
+                  ),
+          icon: const Icon(Icons.settings_ethernet),
+          label: const Text('APN Settings'),
         ),
         OutlinedButton.icon(
           onPressed: () => _openSystemSettings('openNetworkSettings'),
           icon: const Icon(Icons.network_cell),
           label: const Text('فتح اختيار مشغل الشبكة'),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => _openSystemSettings('openApnSettings'),
-          icon: const Icon(Icons.settings_ethernet),
-          label: const Text('فتح إعدادات APN'),
         ),
         OutlinedButton.icon(
           onPressed: () => _openSystemSettings('openAirplaneSettings'),
