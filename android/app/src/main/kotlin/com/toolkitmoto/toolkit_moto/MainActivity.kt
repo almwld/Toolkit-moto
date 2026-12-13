@@ -105,7 +105,7 @@ class MainActivity : FlutterActivity() {
         var carrier = "غير متاح"
         var slot: Int? = null
         val carrierPrivileges = runCatching { telephony.hasCarrierPrivileges() }.getOrDefault(false)
-        var uiccCardsCount = 0
+        var uiccCardsCount = -1
         var euiccPresent = false
         var physicalSlot: Int? = null
         var uiccInfoAccess = "محجوب بصلاحيات Android"
