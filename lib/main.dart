@@ -568,95 +568,34 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   Future<void> _checkImsiPrefix() async {
     final prefix = _imsiPrefixController.text.trim();
-    if (!RegExp(r'^\\d{7}
-        child: ListTile(
-          leading: Icon(icon, color: color),
-          title: Text(title),
-          subtitle: Text(value),
-        ),
-      );
-
-  Widget _diagnosticsPage() => ListView(padding: const EdgeInsets.all(18), children: [
-        Text('حالة الشريحة والشبكة', style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 14),
-        _statusTile(
-          Icons.sim_card,
-          'وجود بطاقة SIM',
-          _diagnostics.available
-              ? (_diagnostics.simPresent ? 'تم اكتشاف بطاقة' : 'لم يتم اكتشاف بطاقة')
-              : 'بانتظار صلاحية/تكامل Android',
-          _diagnostics.simPresent ? Colors.greenAccent : Colors.orangeAccent,
-        ),
-        _statusTile(Icons.verified_user_outlined, 'حالة SIM', _diagnostics.simState, Colors.tealAccent),
-        _statusTile(Icons.cell_tower, 'التسجيل على الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
-        ..._diagnostics.subscriptions.map((sub) => _statusTile(
-              Icons.network_check,
-              'SIM ${sub['slot']} — ${sub['carrier']}',
-              '${sub['serviceState']} | ${(sub['registeredOperator'] as String).isEmpty ? 'لا يوجد مشغّل مسجل' : sub['registeredOperator']}',
-              sub['serviceState'] == 'مسجل على الشبكة' ? Colors.greenAccent : Colors.orangeAccent,
-            )),
-        _statusTile(Icons.signal_cellular_alt, 'نوع شبكة البيانات', _diagnostics.dataNetworkType, Colors.lightBlueAccent),
-        _statusTile(Icons.call, 'تسجيل IMS / VoLTE', 'غير متاح لصلاحيات هذا التطبيق؛ يلزم تحقق من النظام والمشغّل', Colors.orangeAccent),
-        _statusTile(Icons.business, 'مشغل الشبكة', _diagnostics.carrier, Colors.purpleAccent),
-        _statusTile(Icons.numbers, 'منفذ SIM', _diagnostics.slot?.toString() ?? 'غير متاح', Colors.blueGrey),
-        _statusTile(Icons.lock_outline, 'إذن قراءة حالة الهاتف',
-            _diagnostics.permissionGranted ? 'ممنوح' : 'غير ممنوح', Colors.orangeAccent),
-        _statusTile(Icons.verified_user, 'امتيازات شركة الاتصالات',
-            _diagnostics.carrierPrivileges ? 'موجودة' : 'غير ممنوحة لهذا التطبيق', Colors.tealAccent),
-        _statusTile(Icons.sim_card_outlined, 'بطاقات UICC المرئية',
-            '${_diagnostics.uiccCardsCount < 0 ? 'غير متاح بصلاحية التطبيق' : '${_diagnostics.uiccCardsCount} بطاقة'}', Colors.lightBlueAccent),
-        _statusTile(Icons.phonelink, 'eUICC',
-            _diagnostics.euiccPresent ? 'موجودة' : 'غير مكتشفة', Colors.purpleAccent),
-        _statusTile(Icons.admin_panel_settings, 'صلاحية تفاصيل البطاقة',
-            _diagnostics.uiccInfoAccess, Colors.orangeAccent),
-        _statusTile(Icons.receipt_long, 'آخر عملية', _operation, Colors.amber),
-        if (_diagnostics.error != null)
-          _statusTile(Icons.info_outline, 'ملاحظة النظام', _diagnostics.error!, Colors.orangeAccent),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: _busy ? null : _refreshDiagnostics,
-          icon: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.refresh),
-          label: Text(_busy ? 'جارٍ الفحص...' : 'تحديث القراءة'),
-        ),
-        if (!_diagnostics.permissionGranted) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _requestPermission,
-            icon: const Icon(Icons.security),
-            label: const Text('طلب أذونات تشخيص الشريحة والشبكة'),
-          ),
-        ],
-        const SizedBox(height: 12),
-        const Text(
-          'مهم: "جاهزة" تعني أن البطاقة جاهزة لدى الهاتف، ولا تعني وحدها أن المشغّل سجّل الخط. حالة التسجيل تُقرأ بصورة منفصلة من خدمة الشبكة. ظهور LTE لا يثبت تسجيل IMS أو عمل VoLTE؛ يلزم تحقق من النظام والمشغّل.',
-        ),
-      ]);
-}
-).hasMatch(prefix)) {
+    if (!RegExp(r'^\d{7}$').hasMatch(prefix)) {
       setState(() => _imsiResult = 'أدخل سبعة أرقام فقط.');
       return;
     }
-    setState(() { _imsiBusy = true; _imsiResult = 'جارٍ قراءة هوية الاشتراك المسموح بها من Android...'; });
+
+    setState(() {
+      _imsiBusy = true;
+      _imsiResult = 'جارٍ التحقق من البادئة عبر Android...';
+    });
     try {
       final result = await _channel.invokeMethod<String>('getSubscriberId');
       if (!mounted) return;
       setState(() {
         if (result == null || result.isEmpty) {
-          _imsiResult = 'النظام لم يسمح لهذا التطبيق بقراءة IMSI. يلزم امتياز شركة الاتصالات أو تطبيق نظام معتمد.';
+          _imsiResult =
+              'النظام لم يسمح بقراءة IMSI لهذا التطبيق. لم يتم تغيير بيانات الشريحة.';
         } else if (result.startsWith(prefix)) {
-          _imsiResult = 'تطابق: بادئة الإدخال تطابق بداية IMSI المقروءة.';
+          _imsiResult = 'تطابق البادئة مع بيانات القراءة المتاحة من Android.';
         } else {
-          _imsiResult = 'لا يوجد تطابق بين البادئة المدخلة وIMSI المقروءة.';
+          _imsiResult = 'البادئة لا تطابق بيانات القراءة المتاحة من Android.';
         }
       });
     } on PlatformException catch (error) {
       if (!mounted) return;
-      setState(() => _imsiResult = error.message ?? 'تعذرت قراءة IMSI.');
+      setState(() => _imsiResult = error.message ?? 'تعذرت قراءة بيانات الاشتراك.');
     } on MissingPluginException {
       if (!mounted) return;
-      setState(() => _imsiResult = 'ميزة قراءة IMSI غير موجودة في بناء Android الحالي.');
+      setState(() => _imsiResult = 'قراءة IMSI غير متاحة في هذا البناء.');
     } finally {
       if (mounted) setState(() => _imsiBusy = false);
     }
