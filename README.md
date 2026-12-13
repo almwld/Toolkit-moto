@@ -24,8 +24,9 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 
 ## Current implementation
 
-- Three Flutter screens: modes, configuration, and diagnostics.
+- Four Flutter sections: modes, configuration, diagnostics, and guided SIM recovery.
 - Original Toolkit Moto SVG brand mark plus Android adaptive and legacy vector launcher icons.
+- SIM visibility recovery guidance with per-slot SIM state, and shortcuts to Android SIM, network-operator, APN, and wireless settings. The app refreshes diagnostics when returning from system settings.
 - Kotlin Android telephony bridge.
 - Reads SIM presence/state and network service registration where Android permits.
 - Reports carrier privileges and UICC visibility where available.
@@ -41,7 +42,7 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 
 ## Build status
 
-GitHub Actions generates the Android host project, restores the committed Kotlin telephony bridge, manifest, and custom launcher resources, then builds debug and release APKs split by ABI. A downloadable APK is available only after the latest workflow run succeeds and publishes its artifact. Compilation does not verify carrier provisioning or device-specific VoLTE behavior.
+GitHub Actions generates the Android host project, restores the committed Kotlin telephony bridge, manifest, and custom launcher resources, then builds debug and release APKs split by ABI. A downloadable APK is available only after the latest workflow run succeeds and publishes its artifact. Compilation does not verify carrier provisioning or device-specific VoLTE behavior. An ordinary third-party app cannot directly toggle protected radio settings, force SIM registration, write carrier profiles, unlock a SIM, or repair physical card/reader faults; the recovery center guides the user through supported Android settings and safe physical checks.
 
 ## Development checks
 
