@@ -184,6 +184,8 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   bool _imsiBusy = false;
   SimMode _mode = SimMode.cardInfo;
   SimDiagnostics _diagnostics = SimDiagnostics.unavailable();
+  Map<String, dynamic> _deviceIdentity = const {};
+  bool _deviceIdentityBusy = false;
   bool _busy = false;
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
 
@@ -191,7 +193,10 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshDiagnostics());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshDiagnostics();
+      _refreshDeviceIdentity();
+    });
   }
 
   @override
@@ -252,6 +257,24 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
       });
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _refreshDeviceIdentity() async {
+    if (_deviceIdentityBusy) return;
+    setState(() => _deviceIdentityBusy = true);
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>('getDeviceIdentity');
+      if (!mounted) return;
+      setState(() => _deviceIdentity = result ?? const {});
+    } on PlatformException {
+      if (!mounted) return;
+      setState(() => _deviceIdentity = const {});
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _deviceIdentity = const {});
+    } finally {
+      if (mounted) setState(() => _deviceIdentityBusy = false);
     }
   }
 
@@ -330,7 +353,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage(), _imsiPage()];
+    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage(), _imsiPage(), _hardwarePage()];
     return Scaffold(
       appBar: AppBar(
         leading: const Padding(
@@ -356,6 +379,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), label: 'التشخيص'),
           NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'إصلاح الشريحة'),
           NavigationDestination(icon: Icon(Icons.fingerprint), label: 'IMSI'),
+          NavigationDestination(icon: Icon(Icons.memory), label: 'القطعة'),
         ],
       ),
     );
@@ -736,6 +760,67 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           _statusTile(Icons.fingerprint, 'نتيجة التحقق', _imsiResult, Colors.tealAccent),
           const SizedBox(height: 8),
           const Text('لا يعرض التطبيق IMSI كاملاً ولا يغيّره أو يكتبه داخل الشريحة. القراءة قد تكون محجوبة في تطبيقات Android العادية، ولا يعني تطابق البادئة تفعيل الخط أو تسجيله على الشبكة.'),
+        ],
+      );
+
+  Widget _hardwarePage() => ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text('تعريف الهاتف والقطعة', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          const Text('يقرأ هذا القسم هوية الهاتف وإصدار الراديو من Android، ويفصلها عن هوية الشريحة الإلكترونية الوسيطة.'),
+          const SizedBox(height: 14),
+          _statusTile(Icons.factory_outlined, 'شركة تصنيع الهاتف',
+              _deviceIdentity['manufacturer']?.toString() ?? 'جارٍ القراءة / غير متاح', Colors.tealAccent),
+          _statusTile(Icons.phone_android, 'طراز الهاتف',
+              _deviceIdentity['model']?.toString() ?? 'جارٍ القراءة / غير متاح', Colors.lightBlueAccent),
+          _statusTile(Icons.sell_outlined, 'العلامة التجارية',
+              _deviceIdentity['brand']?.toString() ?? 'غير متاح', Colors.lightBlueAccent),
+          _statusTile(Icons.memory, 'اسم الجهاز الداخلي',
+              _deviceIdentity['device']?.toString() ?? 'غير متاح', Colors.blueGrey),
+          _statusTile(Icons.developer_board, 'اللوحة / العتاد',
+              '${_deviceIdentity['board'] ?? 'غير متاح'} / ${_deviceIdentity['hardware'] ?? 'غير متاح'}', Colors.blueGrey),
+          _statusTile(Icons.cell_tower, 'إصدار مودم / Radio',
+              _deviceIdentity['radioVersion']?.toString() ?? 'غير متاح', Colors.purpleAccent),
+          _statusTile(Icons.android, 'إصدار Android / SDK',
+              '${_deviceIdentity['androidVersion'] ?? 'غير متاح'} / ${_deviceIdentity['sdk'] ?? 'غير متاح'}', Colors.tealAccent),
+          const SizedBox(height: 16),
+          Text('هوية قطعة SIM الوسيطة', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          _statusTile(Icons.memory_outlined, 'العلامة المطبوعة المسجلة',
+              'ZL8322XBG3 — معلومة أبلغتَ عنها، وليست تعريفاً مؤكداً للطراز الكامل', Colors.orangeAccent),
+          _statusTile(Icons.factory, 'الشركة المصنّعة للقطعة',
+              'غير محددة — لا توجد مطابقة موثوقة للعلامة حتى الآن', Colors.orangeAccent),
+          _statusTile(Icons.confirmation_number, 'الطراز التجاري الكامل',
+              'غير محدد — قد تكون ZL8322XBG3 علامة شريحة متحكّم لا اسم المنتج', Colors.orangeAccent),
+          _statusTile(Icons.usb, 'وسيلة الاتصال المكتشفة',
+              'غير متاحة عبر واجهة Android القياسية لفتحة SIM الداخلية', Colors.orangeAccent),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text('لا يستطيع Android عادةً كشف اسم مصنع قطعة وسيطة سلبية أو طرازها التجاري من خلال TelephonyManager. يلزم معرّف USB/بلوتوث ظاهر، أو تطبيق/SDK الشركة، أو قراءة موثقة للقطعة. لن نخمن اسم شركة أو طرازاً غير مثبت.'),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text('أنواع ملفات وإعدادات التشخيص', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          _statusTile(Icons.sim_card, 'SIM / UICC / eUICC',
+              'قراءة حالة البطاقة وعدد البطاقات ووجود eSIM حسب صلاحيات Android', Colors.tealAccent),
+          _statusTile(Icons.cell_tower, 'تسجيل الشبكة والمشغّل',
+              'قراءة حالة الخدمة والمشغّل ونوع شبكة الصوت والبيانات', Colors.lightBlueAccent),
+          _statusTile(Icons.settings_ethernet, 'APN وبيانات المشغّل',
+              'عرض ملف يمن موبايل للإدخال اليدوي؛ لا تعديل تلقائي دون صلاحية نظام', Colors.blueGrey),
+          _statusTile(Icons.network_check, 'أنماط الشبكة وVoLTE',
+              'التشخيص والإرشاد؛ فرض الأنماط وكتابة إعداد IMS محجوبان عن التطبيقات العادية', Colors.orangeAccent),
+          _statusTile(Icons.apps, 'SIM Toolkit / STK',
+              'تُدار عادةً بواسطة تطبيق STK الخاص بالنظام أو المشغّل', Colors.blueGrey),
+          _statusTile(Icons.memory, 'أوامر القطعة / Configure',
+              'يتطلب تعريف المنتج الكامل وبروتوكول الشركة ووسيلة اتصال متاحة', Colors.orangeAccent),
+          FilledButton.icon(
+            onPressed: _deviceIdentityBusy ? null : _refreshDeviceIdentity,
+            icon: const Icon(Icons.refresh),
+            label: Text(_deviceIdentityBusy ? 'جارٍ التحديث...' : 'إعادة قراءة هوية الهاتف'),
+          ),
         ],
       );
 
