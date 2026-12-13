@@ -486,10 +486,23 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           label: const Text('فتح إعدادات APN'),
         ),
         OutlinedButton.icon(
+          onPressed: () => _openSystemSettings('openAirplaneSettings'),
+          icon: const Icon(Icons.airplanemode_active),
+          label: const Text('فتح إعداد وضع الطيران لإعادة تهيئة الاتصال يدوياً'),
+        ),
+        OutlinedButton.icon(
           onPressed: () => _openSystemSettings('openWirelessSettings'),
           icon: const Icon(Icons.wifi_tethering),
           label: const Text('فتح إعدادات الشبكات والاتصال'),
         ),
+        if (!_diagnostics.permissionGranted) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _requestPermission,
+            icon: const Icon(Icons.security),
+            label: const Text('منح إذن قراءة حالة الهاتف للتشخيص'),
+          ),
+        ],
         const SizedBox(height: 12),
         const Text('لمنع تعطيل الخط: لا تدخل PIN أو PUK بالتخمين، ولا تستخدم أوامر SIM مجهولة. عند ظهور CARD_IO_ERROR أو استمرار عدم الاكتشاف بعد إعادة التركيب، يلزم فحص الشريحة والدرج لدى فني أو المشغّل.'),
       ],
