@@ -71,6 +71,7 @@ class MainActivity : FlutterActivity() {
         val permissionGranted = hasPhoneStatePermission()
 
         var serviceStateLabel = "يتطلب إذن قراءة حالة الهاتف"
+        var dataNetworkTypeLabel = "غير متاح"
         var carrier = "غير متاح"
         var slot: Int? = null
         val carrierPrivileges = runCatching { telephony.hasCarrierPrivileges() }.getOrDefault(false)
@@ -90,6 +91,9 @@ class MainActivity : FlutterActivity() {
         }
 
         if (permissionGranted) {
+            dataNetworkTypeLabel = runCatching {
+                networkTypeLabel(telephony.dataNetworkType)
+            }.getOrDefault("محجوب بصلاحيات Android")
             serviceStateLabel = runCatching {
                 when (telephony.serviceState?.state) {
                     ServiceState.STATE_IN_SERVICE -> "مسجل على الشبكة"
@@ -116,6 +120,7 @@ class MainActivity : FlutterActivity() {
             "simPresent" to simPresent,
             "simState" to simStateLabel(simState),
             "serviceState" to serviceStateLabel,
+            "dataNetworkType" to dataNetworkTypeLabel,
             "carrier" to carrier,
             "slot" to slot,
             "permissionGranted" to permissionGranted,
@@ -126,6 +131,20 @@ class MainActivity : FlutterActivity() {
             "uiccInfoAccess" to uiccInfoAccess,
             "error" to null
         )
+    }
+
+    private fun networkTypeLabel(type: Int): String = when (type) {
+        TelephonyManager.NETWORK_TYPE_LTE -> "LTE / 4G"
+        TelephonyManager.NETWORK_TYPE_NR -> "NR / 5G"
+        TelephonyManager.NETWORK_TYPE_UMTS,
+        TelephonyManager.NETWORK_TYPE_HSPA,
+        TelephonyManager.NETWORK_TYPE_HSPAP -> "3G"
+        TelephonyManager.NETWORK_TYPE_EDGE,
+        TelephonyManager.NETWORK_TYPE_GPRS,
+        TelephonyManager.NETWORK_TYPE_CDMA,
+        TelephonyManager.NETWORK_TYPE_1xRTT -> "2G"
+        TelephonyManager.NETWORK_TYPE_UNKNOWN -> "غير معروف"
+        else -> "نوع شبكة آخر ($type)"
     }
 
     private fun simStateLabel(state: Int): String = when (state) {
