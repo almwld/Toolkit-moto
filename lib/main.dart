@@ -35,28 +35,28 @@ class ToolkitMotoApp extends StatelessWidget {
   }
 }
 
-enum SimMode { iccid, tmsi, autoLte5g, cdma, gsm, sixS, background, reactivate }
+enum SimMode { cardInfo, networkRegistration, autoNetwork, cdma, gsm, unverifiedProfile, backgroundServices, reactivate }
 
 extension SimModeLabel on SimMode {
   String get label => switch (this) {
-        SimMode.iccid => 'ICCID / معلومات البطاقة',
-        SimMode.tmsi => 'حالة تسجيل LTE / 4G',
-        SimMode.autoLte5g => 'شبكة LTE / 4G تلقائياً',
+        SimMode.cardInfo => 'معلومات البطاقة المتاحة',
+        SimMode.networkRegistration => 'حالة تسجيل الشبكة',
+        SimMode.autoNetwork => 'شبكة الهاتف التلقائية',
         SimMode.cdma => 'CDMA',
         SimMode.gsm => 'GSM / LTE',
-        SimMode.sixS => '6S',
-        SimMode.background => 'الخدمات الخلفية',
+        SimMode.unverifiedProfile => 'ملف غير موثق',
+        SimMode.backgroundServices => 'خدمات الاتصالات الخلفية',
         SimMode.reactivate => 'إعادة فحص التسجيل',
       };
 
   String get detail => switch (this) {
-        SimMode.iccid => 'عرض معلومات البطاقة التي يسمح Android بقراءتها.',
-        SimMode.tmsi => 'قراءة حالة تسجيل الهاتف على شبكة يمن موبايل؛ لا يمكن للتطبيق فرض هوية TMSI.',
-        SimMode.autoLte5g => 'عرض حالة الشبكة التي اختارها نظام الهاتف؛ لا يغيّر التطبيق إعدادات المودم.',
+        SimMode.cardInfo => 'عرض حالة البطاقة ومعلومات UICC الأساسية التي يسمح Android بقراءتها؛ لا يعرض ICCID أو IMSI.',
+        SimMode.networkRegistration => 'قراءة حالة خدمة الهاتف على الشبكة؛ لا يقرأ التطبيق هوية TMSI ولا يفرضها.',
+        SimMode.autoNetwork => 'عرض نوع شبكة البيانات الذي اختاره نظام الهاتف؛ لا يغيّر التطبيق إعدادات المودم.',
         SimMode.cdma => 'عرض التوافق الذي يتيحه مودم الهاتف والشبكة.',
         SimMode.gsm => 'تشخيص حالة SIM وتسجيل خدمة الهاتف.',
-        SimMode.sixS => 'ملف غير موثق؛ لن يتم إرسال أوامر غير معروفة.',
-        SimMode.background => 'عرض حالة خدمات الاتصالات في الخلفية.',
+        SimMode.unverifiedProfile => 'ملف غير موثق؛ لن يتم إرسال أوامر SIM أو STK غير معروفة.',
+        SimMode.backgroundServices => 'عرض حالة خدمات الاتصالات التي يتيحها Android للتطبيق.',
         SimMode.reactivate => 'إعادة قراءة حالة البطاقة والخدمة من Android.',
       };
 }
@@ -135,7 +135,7 @@ class ToolkitHome extends StatefulWidget {
 class _ToolkitHomeState extends State<ToolkitHome> {
   static const _channel = MethodChannel('com.toolkitmoto/telephony');
   int _tab = 0;
-  SimMode _mode = SimMode.iccid;
+  SimMode _mode = SimMode.cardInfo;
   SimDiagnostics _diagnostics = SimDiagnostics.unavailable();
   bool _busy = false;
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
@@ -326,6 +326,7 @@ class _ToolkitHomeState extends State<ToolkitHome> {
         _statusTile(Icons.verified_user_outlined, 'حالة SIM', _diagnostics.simState, Colors.tealAccent),
         _statusTile(Icons.cell_tower, 'التسجيل على الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
         _statusTile(Icons.signal_cellular_alt, 'نوع شبكة البيانات', _diagnostics.dataNetworkType, Colors.lightBlueAccent),
+        _statusTile(Icons.call, 'تسجيل IMS / VoLTE', 'غير متاح لصلاحيات هذا التطبيق؛ يلزم تحقق من النظام والمشغّل', Colors.orangeAccent),
         _statusTile(Icons.business, 'مشغل الشبكة', _diagnostics.carrier, Colors.purpleAccent),
         _statusTile(Icons.numbers, 'منفذ SIM', _diagnostics.slot?.toString() ?? 'غير متاح', Colors.blueGrey),
         _statusTile(Icons.lock_outline, 'إذن قراءة حالة الهاتف',
@@ -359,7 +360,7 @@ class _ToolkitHomeState extends State<ToolkitHome> {
         ],
         const SizedBox(height: 12),
         const Text(
-          'مهم: "جاهزة" تعني أن البطاقة جاهزة لدى الهاتف، ولا تعني وحدها أن المشغّل سجّل الخط. حالة التسجيل تُقرأ بصورة منفصلة من خدمة الشبكة.',
+          'مهم: "جاهزة" تعني أن البطاقة جاهزة لدى الهاتف، ولا تعني وحدها أن المشغّل سجّل الخط. حالة التسجيل تُقرأ بصورة منفصلة من خدمة الشبكة. ظهور LTE لا يثبت تسجيل IMS أو عمل VoLTE؛ يلزم تحقق من النظام والمشغّل.',
         ),
       ]);
 }
