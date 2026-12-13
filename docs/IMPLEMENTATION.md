@@ -28,6 +28,25 @@ The bridge intentionally does not return ICCID, IMSI, phone number, IMEI, Ki, OP
 - `EMERGENCY_ONLY`: emergency service only.
 - `POWER_OFF`: radio is off.
 
+## ICCID Mode and hardware commands
+
+The Flutter screen accepts exactly seven numeric characters as the IMSI prefix and invokes the native `configureIccidMode` method. The native method currently validates the input and returns `INTERPOSER_PROTOCOL_UNAVAILABLE`. It does not send a command and does not report success. This is intentional until a verified adapter implementation is available.
+
+A MethodChannel only connects Flutter to Kotlin; it does not provide a transport to the modem, UICC, or interposer. Android STK handling is platform-owned in normal configurations. Raw APDU/UICC access and carrier configuration are restricted and may require carrier privileges, OEM/system integration, or a vendor-supported interface.
+
+## Multi-device adapter architecture
+
+Toolkit Moto uses a per-device adapter model, not a universal command string. Every supported interposer must have:
+- Verified manufacturer, commercial model, and hardware revision.
+- A transport that is actually reachable on the target phone.
+- Vendor SDK or authorized protocol documentation.
+- Device-specific command encoding, response parsing, and error mapping.
+- Input/capability validation and independent post-command verification.
+
+The reported marking `ZL8322XBG3` is recorded in [HARDWARE_ADAPTER_REGISTRY.md](HARDWARE_ADAPTER_REGISTRY.md) as unverified. It may identify a controller IC rather than the complete interposer. No protocol is inferred from the marking, and Configure remains blocked until the exact board/model and protocol are established.
+
+For supported devices, the lifecycle is: discovered, identified, transport ready, protocol verified, configuring, device acknowledged, and independently network verified. A successful byte write or Android method call is not sufficient to claim configuration success.
+
 ## Not implemented / requires authorization
 
 - Writing or changing subscriber identity or authentication material.
@@ -39,7 +58,6 @@ The bridge intentionally does not return ICCID, IMSI, phone number, IMEI, Ki, OP
 ## Build integration caveat
 
 This branch keeps the Kotlin bridge, manifest, and custom launcher resources as source. CI generates a standard Flutter Android host, restores these native files and resources, and compiles debug/release APKs. The generated host is currently a CI build product rather than a committed Gradle project.
-
 
 ## LTE / VoLTE verification
 
@@ -61,8 +79,3 @@ GitHub Actions generates the standard Flutter Android host during CI, restores t
 The Flutter app exposes a guided recovery section with per-logical-slot card presence/state, safe troubleshooting advice for absent cards, card I/O errors, PIN/PUK prompts, network lock, and out-of-service states. Native MethodChannel actions open Android SIM settings, network-operator selection, APN settings, and wireless settings. Diagnostics refresh automatically when the app resumes from Settings.
 
 These are user-mediated system-settings actions, not privileged radio or UICC writes. Direct network-selection changes, APN writes, IMS provisioning, SIM unlock, and secure-element commands remain unavailable to an ordinary app unless the OS grants the required privileged/carrier permissions. Physical card/reader faults and carrier-side suspension require service intervention.
-
-
-## ICCID Mode configuration gate
-
-The app presents the vendor-style seven-digit IMSI-prefix dialog and a Configure action. The native bridge validates the input, then returns an explicit `INTERPOSER_PROTOCOL_UNAVAILABLE` result until the exact interposer model has a verified vendor SDK/protocol and supported Android transport. No guessed APDU, subscriber-identity write, modem/NV command, or simulated activation is performed. A successful configuration must be followed by a fresh Android service-registration check; SIM READY alone is not network registration.
