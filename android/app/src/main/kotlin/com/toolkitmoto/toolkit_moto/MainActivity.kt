@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
+                    "getSubscriberId" -> result.success(readSubscriberId())
                     "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
                     "openSimSettings" -> openSettings("android.settings.SIM_SETTINGS", result)
                     "openNetworkSettings" -> openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS, result)
@@ -85,6 +86,20 @@ class MainActivity : FlutterActivity() {
             val granted = hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()
             permissionResult?.success(granted)
             permissionResult = null
+        }
+    }
+
+    private fun readSubscriberId(): String? {
+        return try {
+            val telephony = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
+            val subscriptions = getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+            val activeSubId = subscriptions.activeSubscriptionInfoList?.firstOrNull()?.subscriptionId
+                ?: return null
+            telephony.createForSubscriptionId(activeSubId).subscriberId
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            null
         }
     }
 
