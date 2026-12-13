@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Toolkit Moto</title>
+  <desc id="desc">A modern SIM card and cellular signal mark in teal on a deep navy background.</desc>
+  <defs>
+    <linearGradient id="bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#172B3A"/>
+      <stop offset="1" stop-color="#0B1722"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="150" y1="92" x2="372" y2="408" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42D6C4"/>
+      <stop offset="1" stop-color="#078F83"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#bg)"/>
+  <path d="M180 86h105l78 78v224c0 22-18 40-40 40H180c-22 0-40-18-40-40V126c0-22 18-40 40-40Z" fill="url(#teal)"/>
+  <path d="M285 86v52c0 15 12 26 26 26h52" fill="#D9FFF8" fill-opacity=".78"/>
+  <path d="M195 220h122M195 270h122M195 320h78" stroke="#0B2730" stroke-width="22" stroke-linecap="round"/>
+  <path d="M104 188c-25 24-39 56-39 91s14 67 39 91M408 188c25 24 39 56 39 91s-14 67-39 91" fill="none" stroke="#8CF2E5" stroke-width="17" stroke-linecap="round"/>
+  <circle cx="256" cy="385" r="10" fill="#E7FFFB"/>
+</svg>
