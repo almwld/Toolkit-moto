@@ -33,6 +33,14 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 - Requests approximate location only when the user enables network diagnostics, because Android gates portions of service-state data behind this permission; the app does not request precise location or use location for tracking.
 - Reports carrier privileges and UICC visibility where available.
 - Displays the published Yemen Mobile APN profile and VoLTE activation instructions.
+- ICCID Mode accepts a seven-digit IMSI prefix, but does not alter subscriber identity or claim activation when the interposer protocol is unavailable.
+- Hardware support is designed around per-device adapters; there is no assumed universal Configure command.
+
+## Hardware adapter support
+
+See [Hardware Adapter Registry](docs/HARDWARE_ADAPTER_REGISTRY.md). Each interposer requires its own verified identity, supported Android transport, vendor SDK or authorized protocol specification, command/response parser, and independent network-registration verification.
+
+The marking `ZL8322XBG3` has been recorded as user-reported hardware information, not as a verified complete interposer model. Its vendor/product mapping and protocol are not yet established, so Configure remains safely disabled for it. This prevents a guessed APDU or unrelated device command from being sent.
 
 ## Android and SIM limitations
 
@@ -44,7 +52,7 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 
 ## Build status
 
-GitHub Actions generates the Android host project, restores the committed Kotlin telephony bridge, manifest, and custom launcher resources, then builds debug and release APKs split by ABI. A downloadable APK is available only after the latest workflow run succeeds and publishes its artifact. Compilation does not verify carrier provisioning or device-specific VoLTE behavior. An ordinary third-party app cannot directly toggle protected radio settings, force SIM registration, write carrier profiles, unlock a SIM, or repair physical card/reader faults; the recovery center guides the user through supported Android settings and safe physical checks.
+GitHub Actions generates the Android host project, restores the committed Kotlin telephony bridge, manifest, and native resources, then builds debug and release APKs split by ABI. A downloadable APK is available only after the latest workflow run succeeds and publishes its artifact. Compilation does not verify carrier provisioning or device-specific VoLTE behavior. An ordinary third-party app cannot directly toggle protected radio settings, force SIM registration, write carrier profiles, unlock a SIM, or repair physical card/reader faults; the recovery center guides the user through supported Android settings and safe physical checks.
 
 ## Development checks
 
