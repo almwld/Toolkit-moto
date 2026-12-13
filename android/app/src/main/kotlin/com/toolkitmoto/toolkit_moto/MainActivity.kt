@@ -24,8 +24,10 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
                     "getSubscriberId" -> result.success(readSubscriberId())
+                    "getInterposerAdapterCatalog" -> result.success(interposerAdapterCatalog())
                     "configureIccidMode" -> configureIccidMode(
                         call.argument<String>("imsiPrefix"),
+                        call.argument<String>("deviceMarking"),
                         result
                     )
                     "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
@@ -44,14 +46,49 @@ class MainActivity : FlutterActivity() {
      * Reject configuration explicitly rather than guessing APDUs, changing
      * subscriber identity, or reporting a false activation success.
      */
-    private fun configureIccidMode(prefix: String?, result: MethodChannel.Result) {
+    private fun interposerAdapterCatalog(): List<Map<String, String>> = listOf(
+        mapOf(
+            "marking" to "ZL8322XBG3",
+            "identity" to "USER_REPORTED_MARKING",
+            "protocol" to "UNVERIFIED",
+            "configure" to "BLOCKED"
+        ),
+        mapOf(
+            "marking" to "*",
+            "identity" to "UNRECOGNIZED",
+            "protocol" to "UNKNOWN",
+            "configure" to "BLOCKED"
+        )
+    )
+
+    private fun configureIccidMode(
+        prefix: String?,
+        deviceMarking: String?,
+        result: MethodChannel.Result
+    ) {
         if (prefix == null || prefix.length != 7 || !prefix.all { it in '0'..'9' }) {
             result.error("INVALID_IMSI_PREFIX", "أدخل سبعة أرقام بالضبط.", null)
             return
         }
+
+        val marking = deviceMarking?.trim()?.uppercase().orEmpty()
+        if (marking.isEmpty()) {
+            result.error("DEVICE_IDENTITY_REQUIRED", "حدد علامة القطعة قبل اختيار محول الأوامر.", null)
+            return
+        }
+
+        if (marking == "ZL8322XBG3") {
+            result.error(
+                "DEVICE_IDENTITY_UNVERIFIED",
+                "تم تسجيل ZL8322XBG3 كعلامة أبلغ عنها المستخدم، لكن لم يتم إثبات أنها طراز القطعة الكامل أو تحديد بروتوكولها. لم يُرسل أي أمر.",
+                null
+            )
+            return
+        }
+
         result.error(
-            "INTERPOSER_PROTOCOL_UNAVAILABLE",
-            "لم يتم تنفيذ Configure: لا توجد واجهة أو وثائق بروتوكول معتمدة لطراز القطعة. لم تُرسل أوامر ولم تتغير بيانات الشريحة.",
+            "UNSUPPORTED_DEVICE",
+            "لا يوجد محول موثّق لهذه القطعة. لم يُرسل أي أمر ولم تتغير بيانات الشريحة.",
             null
         )
     }
