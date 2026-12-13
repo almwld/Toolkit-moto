@@ -201,6 +201,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   }
 
   Map<String, dynamic> _deviceIdentity = const {};
+  Map<String, dynamic> _platformCapabilities = const {};
   bool _deviceIdentityBusy = false;
   bool _busy = false;
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
@@ -298,14 +299,24 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     setState(() => _deviceIdentityBusy = true);
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>('getDeviceIdentity');
+      final capabilities = await _channel.invokeMapMethod<String, dynamic>('getPlatformCapabilities');
       if (!mounted) return;
-      setState(() => _deviceIdentity = result ?? const {});
+      setState(() {
+        _deviceIdentity = result ?? const {};
+        _platformCapabilities = capabilities ?? const {};
+      });
     } on PlatformException {
       if (!mounted) return;
-      setState(() => _deviceIdentity = const {});
+      setState(() {
+        _deviceIdentity = const {};
+        _platformCapabilities = const {};
+      });
     } on MissingPluginException {
       if (!mounted) return;
-      setState(() => _deviceIdentity = const {});
+      setState(() {
+        _deviceIdentity = const {};
+        _platformCapabilities = const {};
+      });
     } finally {
       if (mounted) setState(() => _deviceIdentityBusy = false);
     }
@@ -975,6 +986,12 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
               _deviceIdentity['radioVersion']?.toString() ?? 'غير متاح', Colors.purpleAccent),
           _statusTile(Icons.android, 'إصدار Android / SDK',
               '${_deviceIdentity['androidVersion'] ?? 'غير متاح'} / ${_deviceIdentity['sdk'] ?? 'غير متاح'}', Colors.tealAccent),
+          _statusTile(Icons.settings_suggest, 'إمكانات منصة Android',
+              'Telephony: ${_platformCapabilities['hasTelephonyFeature'] == true ? 'متاح' : 'غير متاح'} · Subscription: ${_platformCapabilities['hasSubscriptionService'] == true ? 'متاح' : 'غير متاح'}',
+              Colors.lightBlueAccent),
+          _statusTile(Icons.admin_panel_settings, 'صلاحيات الإصلاح',
+              'APN write: ${_platformCapabilities['canWriteApnSettings'] == true ? 'مصرّح' : 'محجوب'} · Radio/IMS privileged: غير متاح للتطبيق العادي',
+              Colors.orangeAccent),
           const SizedBox(height: 16),
           Text('هوية قطعة SIM الوسيطة', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
