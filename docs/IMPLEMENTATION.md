@@ -9,7 +9,7 @@ The primary target is the physical SIM installed in the Android handset. USB OTG
 Flutter communicates with the Android host over the MethodChannel:
 
 - Channel: `com.toolkitmoto/telephony`
-- `getSimDiagnostics`: returns SIM presence, SIM state, service registration state, active carrier name, slot index, and permission state.
+- `getSimDiagnostics`: returns SIM presence, SIM state, service registration state, Android-reported data network type, active carrier name, slot index, UICC visibility, and permission state.
 - `requestPhoneStatePermission`: requests Android `READ_PHONE_STATE` at runtime.
 
 Native implementation:
@@ -39,3 +39,12 @@ The bridge intentionally does not return ICCID, IMSI, phone number, IMEI, Ki, OP
 ## Build integration caveat
 
 This branch started without a generated Android host project. The Kotlin bridge and manifest are committed as integration sources, but the Flutter Android Gradle host and wrapper still need to be generated with Flutter tooling before APK compilation. The CI workflow currently validates Dart source and widget tests only; it does not claim an Android APK build.
+
+
+## LTE / VoLTE verification
+
+The bridge reports Android's current data network type (for example LTE/4G or NR/5G) separately from service registration. This is not equivalent to IMS registration and must not be displayed as proof that VoLTE is active. IMS status is not queried because access is carrier/system privileged on many Android builds. Confirm VoLTE with the operator and the handset's supported IMS configuration.
+
+## Android build pipeline
+
+GitHub Actions generates the standard Flutter Android host during CI, restores the committed Kotlin bridge and manifest, then builds split-ABI debug and release APKs. APKs are uploaded as the `toolkit-moto-android-apks` workflow artifact. A successful CI build confirms compilation, not device-specific carrier provisioning or live VoLTE behavior.
