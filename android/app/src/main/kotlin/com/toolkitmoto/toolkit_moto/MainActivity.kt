@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
                     "openNetworkSettings" -> openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS, result)
                     "openApnSettings" -> openSettings(Settings.ACTION_APN_SETTINGS, result)
                     "openWirelessSettings" -> openSettings(Settings.ACTION_WIRELESS_SETTINGS, result)
+                    "openAirplaneSettings" -> openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, result)
                     else -> result.notImplemented()
                 }
             }
