@@ -1,42 +1,41 @@
 # Implementation notes
 
-## Current increment
+## Product direction
 
-The Flutter shell contains three connected destinations: Modes, Configuration, and Diagnostics. Selecting a mode opens its configuration page; local validation advances to diagnostics. The current SIM and reader indicators are explicitly demo placeholders.
+The primary target is the physical SIM installed in the Android handset. USB OTG and external smart-card readers are out of scope for the current product path.
 
-## Android integration work
+## Android telephony bridge
 
-Implement a Kotlin platform-channel plugin in a generated Flutter Android host:
+Flutter communicates with the Android host over the MethodChannel:
 
-- Read only public/permission-authorized telephony state (SIM state, slot count, network registration where available).
-- Do not claim access to raw SIM APDUs or privileged STK commands from an ordinary third-party app.
-- Handle runtime permissions and Android-version differences; gracefully report unavailable APIs.
-- Never infer carrier unlock state from SIM presence alone.
+- Channel: `com.toolkitmoto/telephony`
+- `getSimDiagnostics`: returns SIM presence, SIM state, service registration state, active carrier name, slot index, and permission state.
+- `requestPhoneStatePermission`: requests Android `READ_PHONE_STATE` at runtime.
 
-## External reader work
+Native implementation:
+`android/app/src/main/kotlin/com/toolkitmoto/toolkit_moto/MainActivity.kt`
 
-Start with USB device enumeration and reader identification. Add a PC/SC or vendor-specific transport only after the exact reader chipset, USB interface, command set, and licensing are known. Keep transport separate from card profiles.
+Manifest permission:
+`android.permission.READ_PHONE_STATE`
 
-## Card profile contract
+The bridge intentionally does not return ICCID, IMSI, phone number, IMEI, Ki, OPc, PIN, PUK, or authentication challenge material. These values are sensitive and/or restricted by Android. Carrier privileges and privileged system permissions are not granted merely by declaring a manifest permission.
 
-A profile must declare:
-- stable profile identifier and version;
-- supported transport(s);
-- supported read-only capabilities;
-- required permissions and hardware;
-- explicit unsupported operations.
+## Status semantics
 
-Unknown cards remain in generic diagnostic mode. Do not send guessed commands.
+- SIM state `READY`: card is ready for the handset; not proof of operator registration.
+- Service state `IN_SERVICE`: Android reports service registration.
+- `OUT_OF_SERVICE`: not registered for normal service.
+- `EMERGENCY_ONLY`: emergency service only.
+- `POWER_OFF`: radio is off.
 
-## Subscriber identity safety
+## Not implemented / requires authorization
 
-No UI or service in this baseline writes IMSI, Ki, OPc, or other authentication material, clones subscriber identity, or bypasses carrier restrictions. Test only with authorized lab cards and non-production data.
+- Writing or changing subscriber identity or authentication material.
+- Raw APDU/UICC file access and proprietary SIM STK control.
+- Carrier provisioning, SIM activation, or network-lock changes.
+- 5G/CDMA mode forcing; handset and operator support must be confirmed from actual radio capabilities.
+- Live STK menu interception. Android owns the SIM Toolkit interaction flow unless a documented, authorized carrier/OEM API is available.
 
-## Verification checklist
+## Build integration caveat
 
-- Flutter format and analyze
-- Widget tests for navigation and validation
-- Android build on the target SDK
-- Test SIM present/absent and dual-SIM devices
-- USB reader attach/detach and unsupported-reader handling
-- Confirm diagnostics never report success without a verified device response
+This branch started without a generated Android host project. The Kotlin bridge and manifest are committed as integration sources, but the Flutter Android Gradle host and wrapper still need to be generated with Flutter tooling before APK compilation. The CI workflow currently validates Dart source and widget tests only; it does not claim an Android APK build.
