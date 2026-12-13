@@ -59,6 +59,7 @@ jobs:
           cp /tmp/toolkit-moto-native/MainActivity.kt android/app/src/main/kotlin/com/toolkitmoto/toolkit_moto/MainActivity.kt
           mkdir -p android/app/src/main/res
           cp -a /tmp/toolkit-moto-native/res/. android/app/src/main/res/
+          find android/app/src/main/res -type f \( -name 'ic_launcher.png' -o -name 'ic_launcher_round.png' \) -delete
 
       - name: Build installable debug APKs
         run: flutter build apk --debug --split-per-abi
