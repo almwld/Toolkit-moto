@@ -24,6 +24,10 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
                     "getSubscriberId" -> result.success(readSubscriberId())
+                    "configureIccidMode" -> configureIccidMode(
+                        call.argument<String>("imsiPrefix"),
+                        result
+                    )
                     "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
                     "openSimSettings" -> openSettings("android.settings.SIM_SETTINGS", result)
                     "openNetworkSettings" -> openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS, result)
@@ -33,6 +37,23 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /**
+     * No vendor protocol/SDK for the installed interposer has been verified.
+     * Reject configuration explicitly rather than guessing APDUs, changing
+     * subscriber identity, or reporting a false activation success.
+     */
+    private fun configureIccidMode(prefix: String?, result: MethodChannel.Result) {
+        if (prefix == null || !Regex("^\\\\d{7}$").matches(prefix)) {
+            result.error("INVALID_IMSI_PREFIX", "أدخل سبعة أرقام بالضبط.", null)
+            return
+        }
+        result.error(
+            "INTERPOSER_PROTOCOL_UNAVAILABLE",
+            "لم يتم تنفيذ Configure: لا توجد واجهة أو وثائق بروتوكول معتمدة لطراز القطعة. لم تُرسل أوامر ولم تتغير بيانات الشريحة.",
+            null
+        )
     }
 
     private fun openSettings(action: String, result: MethodChannel.Result) {
