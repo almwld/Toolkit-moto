@@ -16,10 +16,11 @@ void main() {
   testWidgets('opens a selected mode configuration', (tester) async {
     await tester.pumpWidget(const ToolkitMotoApp());
 
-    await tester.tap(find.text('GSM / LTE'));
+    await tester.tap(find.text('تسجيل الشبكة').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('تهيئة GSM / LTE'), findsOneWidget);
+    expect(find.text('تفاصيل تسجيل الشبكة'), findsOneWidget);
+    expect(find.text('التسجيل على الشبكة'), findsOneWidget);
     expect(find.text('قراءة الشريحة من الهاتف'), findsOneWidget);
   });
 }
