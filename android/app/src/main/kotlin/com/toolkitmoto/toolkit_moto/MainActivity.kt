@@ -57,9 +57,9 @@ class MainActivity : FlutterActivity() {
                     "openNetworkSettings" -> openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS, result)
                     "openApnSettings" -> openApnSettings(call.argument<Int>("subscriptionId"), result)
                     "openImsSettings" -> openSettingsWithFallback(
-                        // Android has no public, universal IMS settings action. Motorola builds
-                        // commonly expose VoLTE under the selected SIM's mobile-network settings.
-                        listOf(Settings.ACTION_WIRELESS_SETTINGS),
+                        // There is no public universal IMS screen. Try the SIM preferences page
+                        // first; Motorola commonly places VoLTE/4G Calling under the SIM entry.
+                        listOf("android.settings.SIM_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS),
                         result
                     )
                     "openWirelessSettings" -> openSettings(Settings.ACTION_WIRELESS_SETTINGS, result)
@@ -140,6 +140,12 @@ class MainActivity : FlutterActivity() {
         val intent = Intent(Settings.ACTION_APN_SETTINGS)
         if (subscriptionId != null && subscriptionId >= 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             intent.putExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, subscriptionId)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val slotIndex = SubscriptionManager.getSlotIndex(subscriptionId)
+                if (slotIndex >= 0) {
+                    intent.putExtra(SubscriptionManager.EXTRA_SLOT_INDEX, slotIndex)
+                }
+            }
         }
         try {
             if (intent.resolveActivity(packageManager) == null) {
