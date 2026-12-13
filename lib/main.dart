@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'diagnostics/android_diagnostics_port.dart';
+import 'activation/activation_intelligence_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const ToolkitMotoApp());
@@ -205,6 +206,8 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
   DiagnosticReport? _fullDiagnosticReport;
   bool _fullDiagnosticBusy = false;
+  ActivationAssessment? _activationAssessment;
+  bool _activationBusy = false;
 
   @override
   void initState() {
@@ -739,6 +742,101 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _runActivationAssistant() async {
+    if (_activationBusy) return;
+    setState(() => _activationBusy = true);
+    try {
+      await _refreshDiagnostics();
+      final report = await AndroidMethodChannelDiagnosticsPort()
+          .runFullDiagnostics(preferredSlotIndex: _diagnostics.slot ?? 0);
+      if (!mounted) return;
+      final network = report.network;
+      final serviceLabel = network.isRegisteredOnNetwork == true
+          ? 'مسجل على الشبكة'
+          : network.isRegisteredOnNetwork == false
+              ? 'خارج الخدمة / غير مسجل'
+              : network.serviceStateLabel ?? 'غير معروف';
+      final assessment = const ActivationIntelligenceEngine().assess(
+        diagnosticsAvailable: report.sim.availability == ProbeAvailability.available ||
+            report.sim.availability == ProbeAvailability.partiallyAvailable,
+        phonePermissionGranted: _diagnostics.permissionGranted,
+        simPresent: report.sim.isReady ||
+            report.sim.simStateLabel == 'SIM_STATE_READY',
+        simState: report.sim.simStateLabel ?? _diagnostics.simState,
+        serviceState: serviceLabel,
+        dataNetworkType: network.networkTypeLabel ?? _diagnostics.dataNetworkType,
+        dataState: network.dataStateLabel ?? 'UNKNOWN',
+        carrier: network.operatorName ?? _diagnostics.carrier,
+        hasActiveSubscription: report.sim.subscriptionId != null,
+      );
+      setState(() {
+        _activationAssessment = assessment;
+        _operation = assessment.headline;
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر تشغيل محرك التفعيل: ${error.message ?? error.code}');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر تحليل حالة التفعيل: $error');
+    } finally {
+      if (mounted) setState(() => _activationBusy = false);
+    }
+  }
+
+  Future<void> _runRepairAction(RepairAction action) async {
+    switch (action) {
+      case RepairAction.grantPhonePermission:
+        await _requestPermission();
+        break;
+      case RepairAction.inspectSimSettings:
+        await _openSystemSettings('openDualSimSettings');
+        break;
+      case RepairAction.inspectNetworkSettings:
+        await _openSystemSettings('openNetworkSettings');
+        break;
+      case RepairAction.inspectApnSettings:
+        final subscriptionId = _effectiveSelectedSubscriptionId;
+        if (subscriptionId == null) {
+          setState(() => _operation = 'لا توجد شريحة نشطة لتحديد APN.');
+        } else {
+          await _openSystemSettings(
+            'openApnSettings',
+            arguments: {'subscriptionId': subscriptionId},
+          );
+        }
+        break;
+      case RepairAction.retryDiagnostics:
+        await _runActivationAssistant();
+        break;
+      case RepairAction.contactCarrier:
+        setState(() => _operation =
+            'تواصل مع المشغّل للتحقق من حالة الخط والتغطية والتسجيل وملف الشبكة.');
+        break;
+      case RepairAction.serviceCenter:
+        setState(() => _operation =
+            'هذه الحالة قد تتطلب فحص Firmware/Baseband لدى مركز صيانة معتمد؛ لم يتم تعديل المودم.');
+        break;
+    }
+  }
+
+  String _repairActionLabel(RepairAction action) => switch (action) {
+        RepairAction.grantPhonePermission => 'منح إذن التشخيص',
+        RepairAction.inspectSimSettings => 'فتح إعدادات SIM',
+        RepairAction.inspectNetworkSettings => 'فتح إعدادات الشبكة',
+        RepairAction.inspectApnSettings => 'فتح إعدادات APN',
+        RepairAction.retryDiagnostics => 'إعادة الفحص',
+        RepairAction.contactCarrier => 'التحقق لدى المشغّل',
+        RepairAction.serviceCenter => 'فحص لدى مركز صيانة',
+      };
+
+  Color _severityColor(ActivationSeverity severity) => switch (severity) {
+        ActivationSeverity.success => Colors.greenAccent,
+        ActivationSeverity.info => Colors.lightBlueAccent,
+        ActivationSeverity.warning => Colors.orangeAccent,
+        ActivationSeverity.critical => Colors.redAccent,
+      };
+
   Future<void> _checkImsiPrefix() async {
     final prefix = _imsiPrefixController.text.trim();
     if (!RegExp(r'^\d{7}$').hasMatch(prefix)) {
@@ -975,6 +1073,73 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
             label: const Text('طلب أذونات تشخيص الشريحة والشبكة'),
+          ),
+        ],
+        const SizedBox(height: 10),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: _activationBusy ? null : _runActivationAssistant,
+          icon: _activationBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.auto_fix_high),
+          label: Text(_activationBusy ? 'المحرك يحلل حالة الهاتف...' : 'الفحص الذكي والإصلاح الموجّه'),
+        ),
+        if (_activationAssessment != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('نتيجة محرك التفعيل الذكي',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(_activationAssessment!.headline),
+                  const Divider(),
+                  ..._activationAssessment!.findings.map((finding) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.circle, size: 9, color: _severityColor(finding.severity)),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(finding.title,
+                                style: const TextStyle(fontWeight: FontWeight.bold))),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(finding.detail),
+                        if (finding.actions.isNotEmpty)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: finding.actions.map((action) => TextButton(
+                              onPressed: _activationBusy ? null : () => _runRepairAction(action),
+                              child: Text(_repairActionLabel(action)),
+                            )).toList(growable: false),
+                          ),
+                      ],
+                    ),
+                  )),
+                  const Divider(),
+                  Text('إجراءات آمنة ينفذها التطبيق تلقائياً',
+                      style: Theme.of(context).textTheme.titleSmall),
+                  ..._activationAssessment!.automaticActions.map((item) =>
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text('• $item'),
+                      )),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'الإجراءات التي تغيّر إعدادات النظام أو تحتاج صلاحية مشغّل/نظام تُعرض كخطوات منفصلة؛ لا يعلن المحرك نجاح التفعيل دون قراءة تحقق جديدة.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 10),
