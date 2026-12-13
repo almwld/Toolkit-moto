@@ -4,6 +4,12 @@
 
 The primary target is the physical SIM installed in the Android handset. USB OTG and external smart-card readers are out of scope for the current product path.
 
+## Hardware identity screen
+
+The native `getDeviceIdentity` method returns only Android-exposed handset fields: manufacturer, brand, model, device codename, product, board, hardware, radio/baseband version, Android release, and SDK level. These values identify the handset and its modem software; they do not identify an external/passive SIM interposer.
+
+The Hardware screen lists SIM/UICC/eUICC, network registration, operator, APN, network-mode/VoLTE, STK, and adapter Configure categories with their access boundaries. The user-reported marking `ZL8322XBG3` is shown as unverified. Manufacturer and full commercial product model are explicitly shown as unknown rather than fabricated. Identifying that accessory requires a vendor-provided ID/SDK, an exposed USB/Bluetooth identity, or verified physical/product documentation.
+
 ## Android telephony bridge
 
 Flutter communicates with the Android host over the MethodChannel:
