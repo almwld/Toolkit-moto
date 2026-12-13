@@ -539,6 +539,21 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 12),
         const Text('بما أن البطاقة مقروءة لكن لا تسجل، ركّز على تسجيل الشبكة وليس APN: APN يؤثر على بيانات الإنترنت بعد التسجيل ولا يصلح رفض تسجيل الخط. جرّب اختيار الشبكة تلقائياً، ثم البحث اليدوي واختيار Yemen Mobile إن ظهرت. إذا رفضت الشبكة التسجيل، فقد تكون المشكلة تغطية أو حالة الخط أو تهيئة المشغّل أو توافق نمط الشبكة.'),
+        const SizedBox(height: 10),
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('متطلبات يمن موبايل حسب دليل 4G الرسمي',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 6),
+              Text('• شريحة 4G وباقة 4G فعّالة وتغطية LTE في موقعك.'),
+              Text('• نمط الشبكة: LTE/4G/CDMA إذا كان الخيار متاحاً في الهاتف.'),
+              Text('• يجب أن يكون ملف شبكة يمن موبايل محمّلاً على الجهاز؛ الدليل يوجّه لمركز صيانة/برمجة عند الحاجة.'),
+              Text('• دليل الشركة يذكر تحديث ملف PRL عبر خدمة 444؛ اتبع تعليمات الشركة الرسمية ولا تستخدم أكواداً غير موثقة.'),
+            ]),
+          ),
+        ),
         const SizedBox(height: 8),
         const Text('لا تغيّر إعدادات الشبكة المخفية ولا تفرض LTE-only؛ استخدم أوضاع الشبكة التي يعرضها Android للهاتف. لا تدخل PIN/PUK بالتخمين.'),
 
