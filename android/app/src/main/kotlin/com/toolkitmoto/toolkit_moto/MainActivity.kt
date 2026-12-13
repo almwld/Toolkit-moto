@@ -150,12 +150,59 @@ class MainActivity : FlutterActivity() {
 
             runCatching {
                 val subscriptions = getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
-                val active = subscriptions.activeSubscriptionInfoList
-                val info = active?.firstOrNull()
-                if (info != null) {
-                    carrier = info.carrierName?.toString()?.takeIf { it.isNotBlank() } ?: "غير معروف"
-                    slot = info.simSlotIndex
+                val active = subscriptions.activeSubscriptionInfoList.orEmpty()
+                val subscriptionDiagnostics = active.map { info ->
+                    val subTelephony = telephony.createForSubscriptionId(info.subscriptionId)
+                    val subState = runCatching {
+                        when (subTelephony.serviceState?.state) {
+                            ServiceState.STATE_IN_SERVICE -> "مسجل على الشبكة"
+                            ServiceState.STATE_OUT_OF_SERVICE -> "خارج الخدمة / غير مسجل"
+                            ServiceState.STATE_EMERGENCY_ONLY -> "مكالمات الطوارئ فقط"
+                            ServiceState.STATE_POWER_OFF -> "الراديو متوقف"
+                            else -> "حالة الشبكة غير معروفة"
+                        }
+                    }.getOrDefault("تعذر قراءة حالة الشبكة")
+                    mapOf(
+                        "slot" to info.simSlotIndex,
+                        "carrier" to (info.carrierName?.toString()?.takeIf { it.isNotBlank() } ?: "غير معروف"),
+                        "simState" to simStateLabel(runCatching { subTelephony.simState }.getOrDefault(TelephonyManager.SIM_STATE_UNKNOWN)),
+                        "serviceState" to subState,
+                        "registeredOperator" to runCatching { subTelephony.networkOperatorName }.getOrDefault(""),
+                        "registeredOperatorCode" to runCatching { subTelephony.networkOperator }.getOrDefault(""),
+                        "dataNetworkType" to runCatching { networkTypeLabel(subTelephony.dataNetworkType) }.getOrDefault("غير متاح"),
+                        "voiceNetworkType" to runCatching { networkTypeLabel(subTelephony.voiceNetworkType) }.getOrDefault("غير متاح"),
+                        "roaming" to runCatching { subTelephony.isNetworkRoaming }.getOrDefault(false),
+                        "carrierPrivileges" to runCatching { subTelephony.hasCarrierPrivileges() }.getOrDefault(false)
+                    )
                 }
+                val selected = subscriptionDiagnostics.firstOrNull()
+                if (selected != null) {
+                    carrier = selected["carrier"]?.toString() ?: "غير معروف"
+                    slot = selected["slot"] as? Int
+                    serviceStateLabel = selected["serviceState"]?.toString() ?: serviceStateLabel
+                    dataNetworkTypeLabel = selected["dataNetworkType"]?.toString() ?: dataNetworkTypeLabel
+                }
+                return@runCatching subscriptionDiagnostics
+            }.onSuccess { list ->
+                return mapOf(
+                    "available" to true,
+                    "simPresent" to simPresent,
+                    "simSlots" to simSlots,
+            "subscriptions" to emptyList<Map<String, Any>>(),
+                    "simState" to simStateLabel(simState),
+                    "serviceState" to serviceStateLabel,
+                    "dataNetworkType" to dataNetworkTypeLabel,
+                    "carrier" to carrier,
+                    "slot" to slot,
+                    "permissionGranted" to permissionGranted,
+                    "carrierPrivileges" to carrierPrivileges,
+                    "uiccCardsCount" to uiccCardsCount,
+                    "euiccPresent" to euiccPresent,
+                    "physicalSlot" to physicalSlot,
+                    "uiccInfoAccess" to uiccInfoAccess,
+                    "subscriptions" to list,
+                    "error" to null
+                )
             }
         }
 
