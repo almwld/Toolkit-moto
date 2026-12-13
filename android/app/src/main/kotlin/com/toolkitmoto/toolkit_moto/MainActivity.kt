@@ -45,7 +45,7 @@ class MainActivity : FlutterActivity() {
      * subscriber identity, or reporting a false activation success.
      */
     private fun configureIccidMode(prefix: String?, result: MethodChannel.Result) {
-        if (prefix == null || !Regex("^\\\\d{7}$").matches(prefix)) {
+        if (prefix == null || prefix.length != 7 || !prefix.all { it in '0'..'9' }) {
             result.error("INVALID_IMSI_PREFIX", "أدخل سبعة أرقام بالضبط.", null)
             return
         }
