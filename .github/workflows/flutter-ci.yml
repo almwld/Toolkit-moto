@@ -28,7 +28,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.3'
+          flutter-version: '3.47.0'
           cache: true
 
       - name: Flutter version
@@ -67,7 +67,7 @@ jobs:
           find android/app/src/main/res -type f \( -name 'ic_launcher.png' -o -name 'ic_launcher_round.png' \) -delete
 
       - name: Build installable debug APKs
-        run: flutter build apk --debug --split-per-abi --android-skip-build-dependency-validation
+        run: flutter build apk --debug --split-per-abi
 
       - name: Build release APKs
         run: flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
