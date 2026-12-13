@@ -683,7 +683,12 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     try {
       await _channel.invokeMethod<void>(
         'configureIccidMode',
-        <String, dynamic>{'imsiPrefix': prefix},
+        <String, dynamic>{
+          'imsiPrefix': prefix,
+          // User-reported controller marking; native registry keeps it blocked
+          // until the complete interposer model and protocol are verified.
+          'deviceMarking': 'ZL8322XBG3',
+        },
       );
       if (!mounted) return;
       setState(() => _imsiResult =
