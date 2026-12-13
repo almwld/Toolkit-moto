@@ -1,35 +1,43 @@
 # Toolkit Moto
 
-Universal SIM Toolkit companion for Android, with optional external smart-card reader support.
+Android SIM diagnostics and SIM Toolkit companion focused on the SIM already installed in the phone. No USB OTG reader is part of the primary workflow.
 
-## Product scope
+## Current implementation
 
-The app is organized into three connected screens:
+- Three connected Flutter screens: modes, configuration, and diagnostics.
+- Android native bridge source in `android/app/src/main/kotlin/com/toolkitmoto/toolkit_moto/MainActivity.kt`.
+- Reads SIM presence and SIM state through Android `TelephonyManager`.
+- Reads service registration state and active subscription carrier/slot when Android grants `READ_PHONE_STATE`.
+- Requests the runtime phone-state permission from the user.
+- CI checks Dart formatting, static analysis, and widget tests.
 
-1. **Modes** — discover available SIM/STK capabilities and present only modes reported by the active card or system.
-2. **Configuration** — collect mode-specific, validated parameters. Sensitive subscriber credentials are never requested or stored by default.
-3. **Status & Diagnostics** — show card detection, Android telephony state, reader connectivity, supported operations, and verified results.
+## Important Android limitations
 
-## Compatibility architecture
+- A SIM reporting `READY` means the card is ready for the handset; it does **not** prove that the operator has registered the line.
+- Network registration is reported separately from SIM readiness.
+- ICCID, IMSI, authentication keys, raw UICC files, and privileged SIM commands are not generally available to ordinary third-party apps. Some access requires carrier privileges or system-level permissions.
+- This app does not write subscriber identities, authentication secrets, or carrier provisioning data; it does not bypass a network lock.
+- STK menus and proactive commands are normally mediated by Android and the SIM. The app must not claim control of them unless the handset exposes a documented API and the app is authorized.
 
-- Android integration: Android Telephony and SIM Toolkit APIs where exposed by the device and OS.
-- External readers: USB host/OTG reader abstraction; concrete drivers are added only for documented, supported reader protocols.
-- Card profiles: capability-based adapters, not assumptions based on brand names.
-- Unsupported operations must be reported as unsupported; the UI must never display a successful activation unless a real response verifies it.
+## Target device
 
-## Security and carrier boundaries
+Initial target: Motorola XT2413V. The app reports capabilities exposed by the actual Android build and active subscription; it does not assume 5G or CDMA support based on a menu label.
 
-This project is for legitimate SIM/STK diagnostics and interoperability with cards and readers the operator is authorized to use. It does not implement carrier-lock circumvention, cloning, subscriber-identity substitution, or unauthorized writing of IMSI/authentication keys. Android apps also cannot assume direct access to the SIM electrical interface or privileged STK commands.
+## Build status
 
-## Initial implementation plan
+The repository contains Flutter UI and the Kotlin telephony bridge source. The Android host project/Gradle wrapper has not yet been generated in this branch, so an installable APK and on-device hardware verification are **not yet available**. Generate the Android host with:
 
-- [ ] Flutter app shell with the three connected screens
-- [ ] Android platform channel for permitted telephony/STK status
-- [ ] USB reader discovery abstraction
-- [ ] Capability-based card/reader profile model
-- [ ] Validation, operation result model, and diagnostic log
-- [ ] Device compatibility matrix and tests
+```bash
+flutter create --platforms=android --org com.toolkitmoto --project-name toolkit_moto .
+```
 
-## Repository status
+Then retain the custom `MainActivity.kt` and manifest integration, run `flutter pub get`, `flutter analyze`, and `flutter test`, and build/test on the XT2413V.
 
-This repository is currently at the project-bootstrap stage. Hardware-specific support requires the exact reader model, protocol documentation, and tests on the target phone.
+## Development checks
+
+```bash
+flutter pub get
+dart format lib test
+flutter analyze
+flutter test
+```
