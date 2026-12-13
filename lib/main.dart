@@ -38,29 +38,38 @@ class ToolkitMotoApp extends StatelessWidget {
   }
 }
 
-enum SimMode { cardInfo, networkRegistration, autoNetwork, cdma, gsm, unverifiedProfile, backgroundServices, reactivate }
+enum SimMode {
+  cardInfo,
+  networkRegistration,
+  dataNetwork,
+  carrier,
+  uicc,
+  yemenMobileProfile,
+  volte,
+  refresh,
+}
 
 extension SimModeLabel on SimMode {
   String get label => switch (this) {
-        SimMode.cardInfo => 'معلومات البطاقة المتاحة',
-        SimMode.networkRegistration => 'حالة تسجيل الشبكة',
-        SimMode.autoNetwork => 'شبكة الهاتف التلقائية',
-        SimMode.cdma => 'CDMA',
-        SimMode.gsm => 'GSM / LTE',
-        SimMode.unverifiedProfile => 'ملف غير موثق',
-        SimMode.backgroundServices => 'خدمات الاتصالات الخلفية',
-        SimMode.reactivate => 'إعادة فحص التسجيل',
+        SimMode.cardInfo => 'معلومات البطاقة',
+        SimMode.networkRegistration => 'تسجيل الشبكة',
+        SimMode.dataNetwork => 'نوع شبكة البيانات',
+        SimMode.carrier => 'المشغّل ومنفذ SIM',
+        SimMode.uicc => 'UICC و eSIM',
+        SimMode.yemenMobileProfile => 'إعداد يمن موبايل 4G',
+        SimMode.volte => 'التحقق من VoLTE',
+        SimMode.refresh => 'إعادة فحص الشريحة',
       };
 
   String get detail => switch (this) {
-        SimMode.cardInfo => 'عرض حالة البطاقة ومعلومات UICC الأساسية التي يسمح Android بقراءتها؛ لا يعرض ICCID أو IMSI.',
-        SimMode.networkRegistration => 'قراءة حالة خدمة الهاتف على الشبكة؛ لا يقرأ التطبيق هوية TMSI ولا يفرضها.',
-        SimMode.autoNetwork => 'عرض نوع شبكة البيانات الذي اختاره نظام الهاتف؛ لا يغيّر التطبيق إعدادات المودم.',
-        SimMode.cdma => 'عرض التوافق الذي يتيحه مودم الهاتف والشبكة.',
-        SimMode.gsm => 'تشخيص حالة SIM وتسجيل خدمة الهاتف.',
-        SimMode.unverifiedProfile => 'ملف غير موثق؛ لن يتم إرسال أوامر SIM أو STK غير معروفة.',
-        SimMode.backgroundServices => 'عرض حالة خدمات الاتصالات التي يتيحها Android للتطبيق.',
-        SimMode.reactivate => 'إعادة قراءة حالة البطاقة والخدمة من Android.',
+        SimMode.cardInfo => 'حالة بطاقة SIM كما يعرضها Android، دون قراءة ICCID أو IMSI.',
+        SimMode.networkRegistration => 'حالة تسجيل خدمة الهاتف على شبكة المشغّل.',
+        SimMode.dataNetwork => 'نوع شبكة البيانات الحالية؛ LTE لا يثبت تسجيل IMS أو تشغيل VoLTE.',
+        SimMode.carrier => 'اسم المشغّل النشط ورقم منفذ SIM وامتيازات المشغّل المتاحة.',
+        SimMode.uicc => 'عدد بطاقات UICC وحالة eSIM وإمكانية الوصول التي يسمح بها النظام.',
+        SimMode.yemenMobileProfile => 'قيم APN المنشورة لشبكة يمن موبايل، لإدخالها يدوياً عند الحاجة.',
+        SimMode.volte => 'إرشادات طلب تفعيل VoLTE وحدود التحقق من IMS في تطبيق عادي.',
+        SimMode.refresh => 'إعادة قراءة معلومات البطاقة والشبكة من Android.',
       };
 }
 
@@ -267,49 +276,104 @@ class _ToolkitHomeState extends State<ToolkitHome> {
         ),
       ]);
 
-  Widget _configurationPage() => ListView(padding: const EdgeInsets.all(18), children: [
-        Text('تهيئة ${_mode.label}', style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Text(_mode.detail),
-        const SizedBox(height: 18),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('ملف يمن موبايل 4G', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 8),
-              const Text('APN: ymdata'),
-              const Text('اسم المستخدم: ymdata'),
-              const Text('كلمة المرور: ymdata'),
-              const SizedBox(height: 8),
-              const Text('أدخل هذه القيم يدوياً من إعدادات نقاط الوصول إذا كانت مطلوبة. التطبيق لا يغيّر APN أو إعدادات المشغّل تلقائياً.'),
-              const SizedBox(height: 8),
-              const Text('لتفعيل VoLTE على الخط: أرسل VoLTE إلى 123 مجاناً، ثم تحقق من ظهور خيار مكالمات 4G ومن دعم نسخة النظام للشبكة.'),
-            ]),
-          ),
-        ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.sim_card_outlined),
-            title: const Text('حالة الشريحة الحالية'),
-            subtitle: Text(_diagnostics.simState),
-            trailing: Icon(
-              _diagnostics.simPresent ? Icons.check_circle : Icons.info_outline,
-              color: _diagnostics.simPresent ? Colors.greenAccent : Colors.orangeAccent,
+  Widget _configurationPage() => ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text('تفاصيل ${_mode.label}', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(_mode.detail),
+          const SizedBox(height: 18),
+          if (_mode == SimMode.cardInfo) ...[
+            _statusTile(Icons.sim_card, 'وجود بطاقة SIM',
+                _diagnostics.simPresent ? 'تم اكتشاف بطاقة' : 'لم يتم اكتشاف بطاقة',
+                _diagnostics.simPresent ? Colors.greenAccent : Colors.orangeAccent),
+            _statusTile(Icons.verified_user_outlined, 'حالة البطاقة',
+                _diagnostics.simState, Colors.tealAccent),
+          ],
+          if (_mode == SimMode.networkRegistration)
+            _statusTile(Icons.cell_tower, 'التسجيل على الشبكة',
+                _diagnostics.serviceState, Colors.lightBlueAccent),
+          if (_mode == SimMode.dataNetwork) ...[
+            _statusTile(Icons.signal_cellular_alt, 'نوع شبكة البيانات',
+                _diagnostics.dataNetworkType, Colors.lightBlueAccent),
+            const Text('ظهور LTE أو 4G لا يعني أن IMS مسجل أو أن مكالمات VoLTE تعمل.'),
+          ],
+          if (_mode == SimMode.carrier) ...[
+            _statusTile(Icons.business, 'مشغل الشبكة',
+                _diagnostics.carrier, Colors.purpleAccent),
+            _statusTile(Icons.numbers, 'منفذ SIM',
+                _diagnostics.slot?.toString() ?? 'غير متاح', Colors.blueGrey),
+            _statusTile(Icons.verified_user, 'امتيازات شركة الاتصالات',
+                _diagnostics.carrierPrivileges ? 'موجودة' : 'غير ممنوحة لهذا التطبيق',
+                Colors.tealAccent),
+          ],
+          if (_mode == SimMode.uicc) ...[
+            _statusTile(Icons.sim_card_outlined, 'بطاقات UICC المرئية',
+                '${_diagnostics.uiccCardsCount} بطاقة', Colors.lightBlueAccent),
+            _statusTile(Icons.phonelink, 'eUICC',
+                _diagnostics.euiccPresent ? 'موجودة' : 'غير مكتشفة', Colors.purpleAccent),
+            _statusTile(Icons.admin_panel_settings, 'صلاحية تفاصيل البطاقة',
+                _diagnostics.uiccInfoAccess, Colors.orangeAccent),
+          ],
+          if (_mode == SimMode.yemenMobileProfile)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text('ملف يمن موبايل 4G',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    SizedBox(height: 8),
+                    Text('APN: ymdata'),
+                    Text('اسم المستخدم: ymdata'),
+                    Text('كلمة المرور: ymdata'),
+                    SizedBox(height: 8),
+                    Text('أدخل القيم يدوياً من إعدادات نقاط الوصول إذا كانت مطلوبة. التطبيق لا يغيّر إعدادات المشغّل تلقائياً.'),
+                  ],
+                ),
+              ),
             ),
+          if (_mode == SimMode.volte)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text('طلب تفعيل VoLTE',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    SizedBox(height: 8),
+                    Text('أرسل VoLTE إلى 123 وفق تعليمات يمن موبايل، ثم تحقق من دعم الهاتف والخط والتغطية.'),
+                    SizedBox(height: 8),
+                    Text('حالة IMS الفعلية غير متاحة لهذا التطبيق بصلاحياته الحالية. لا يمكن اعتبار ظهور LTE دليلاً على نجاح VoLTE.'),
+                  ],
+                ),
+              ),
+            ),
+          if (_mode == SimMode.refresh)
+            const Text('اضغط زر إعادة القراءة لتحديث حالة الشريحة وخدمة الشبكة.'),
+          if (_diagnostics.error != null)
+            _statusTile(Icons.info_outline, 'ملاحظة النظام',
+                _diagnostics.error!, Colors.orangeAccent),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : _refreshDiagnostics,
+            icon: _busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
+            label: Text(_busy ? 'جارٍ الفحص...' : 'قراءة الشريحة من الهاتف'),
           ),
-        ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: _busy ? null : _refreshDiagnostics,
-          icon: const Icon(Icons.sync),
-          label: const Text('قراءة الشريحة من الهاتف'),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'لا تطلب هذه الشاشة IMSI أو مفاتيح المصادقة أو PIN/PUK. تهيئة ملفات SIM الداخلية وأوامر STK الخاصة تتطلب صلاحيات المشغّل أو دعماً موثقاً من البطاقة.',
-        ),
-      ]);
+          const SizedBox(height: 10),
+          const Text(
+            'لا يقرأ التطبيق ICCID أو IMSI أو مفاتيح المصادقة أو PIN/PUK، ولا يرسل أوامر SIM/STK غير موثقة. الوصول إلى ملفات البطاقة وبيانات IMS المحمية يتطلب صلاحيات المشغّل أو النظام.',
+          ),
+        ],
+      );
 
   Widget _statusTile(IconData icon, String title, String value, Color color) => Card(
         child: ListTile(
