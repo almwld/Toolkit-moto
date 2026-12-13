@@ -55,3 +55,9 @@ GitHub Actions generates the standard Flutter Android host during CI, restores t
 - Android adaptive icon: `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`.
 - Pre-Android 8 fallback: vector drawables under `mipmap/`.
 - CI removes generated scaffold PNG launcher defaults after restoring the custom resources, so the app uses the Toolkit Moto mark.
+
+## SIM recovery center
+
+The Flutter app exposes a guided recovery section with per-logical-slot card presence/state, safe troubleshooting advice for absent cards, card I/O errors, PIN/PUK prompts, network lock, and out-of-service states. Native MethodChannel actions open Android SIM settings, network-operator selection, APN settings, and wireless settings. Diagnostics refresh automatically when the app resumes from Settings.
+
+These are user-mediated system-settings actions, not privileged radio or UICC writes. Direct network-selection changes, APN writes, IMS provisioning, SIM unlock, and secure-element commands remain unavailable to an ordinary app unless the OS grants the required privileged/carrier permissions. Physical card/reader faults and carrier-side suspension require service intervention.
