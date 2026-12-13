@@ -73,6 +73,21 @@ class MainActivity : FlutterActivity() {
         var serviceStateLabel = "يتطلب إذن قراءة حالة الهاتف"
         var carrier = "غير متاح"
         var slot: Int? = null
+        val carrierPrivileges = runCatching { telephony.hasCarrierPrivileges() }.getOrDefault(false)
+        var uiccCardsCount = 0
+        var euiccPresent = false
+        var physicalSlot: Int? = null
+        var uiccInfoAccess = "محجوب بصلاحيات Android"
+
+        runCatching {
+            val cards = telephony.uiccCardsInfo
+            uiccCardsCount = cards.size
+            euiccPresent = cards.any { it.isEuicc }
+            physicalSlot = cards.firstOrNull()?.slotIndex
+            uiccInfoAccess = "متاح جزئياً: معلومات البطاقة الأساسية فقط"
+        }.onFailure {
+            uiccInfoAccess = "غير متاح لهذا التطبيق أو إصدار النظام"
+        }
 
         if (permissionGranted) {
             serviceStateLabel = runCatching {
@@ -104,6 +119,11 @@ class MainActivity : FlutterActivity() {
             "carrier" to carrier,
             "slot" to slot,
             "permissionGranted" to permissionGranted,
+            "carrierPrivileges" to carrierPrivileges,
+            "uiccCardsCount" to uiccCardsCount,
+            "euiccPresent" to euiccPresent,
+            "physicalSlot" to physicalSlot,
+            "uiccInfoAccess" to uiccInfoAccess,
             "error" to null
         )
     }
