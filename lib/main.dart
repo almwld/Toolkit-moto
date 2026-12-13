@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 void main() => runApp(const ToolkitMotoApp());
@@ -268,16 +268,16 @@ class _ToolkitHomeState extends State<ToolkitHome> {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-              Text('ملف يمن موبايل 4G', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              SizedBox(height: 8),
-              Text('APN: ymdata'),
-              Text('اسم المستخدم: ymdata'),
-              Text('كلمة المرور: ymdata'),
-              SizedBox(height: 8),
-              Text('أدخل هذه القيم يدوياً من إعدادات نقاط الوصول إذا كانت مطلوبة. التطبيق لا يغيّر APN أو إعدادات المشغّل تلقائياً.'),
-              SizedBox(height: 8),
-              Text('لتفعيل VoLTE على الخط: أرسل VoLTE إلى 123 مجاناً، ثم تحقق من ظهور خيار مكالمات 4G ومن دعم نسخة النظام للشبكة.'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('ملف يمن موبايل 4G', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 8),
+              const Text('APN: ymdata'),
+              const Text('اسم المستخدم: ymdata'),
+              const Text('كلمة المرور: ymdata'),
+              const SizedBox(height: 8),
+              const Text('أدخل هذه القيم يدوياً من إعدادات نقاط الوصول إذا كانت مطلوبة. التطبيق لا يغيّر APN أو إعدادات المشغّل تلقائياً.'),
+              const SizedBox(height: 8),
+              const Text('لتفعيل VoLTE على الخط: أرسل VoLTE إلى 123 مجاناً، ثم تحقق من ظهور خيار مكالمات 4G ومن دعم نسخة النظام للشبكة.'),
             ]),
           ),
         ),
