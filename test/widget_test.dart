@@ -36,5 +36,15 @@ void main() {
     expect(find.text('التسجيل على الشبكة'), findsOneWidget);
     expect(find.text('قراءة الشريحة من الهاتف'), findsOneWidget);
   });
+  testWidgets('ICCID Mode opens the seven-digit IMSI prompt', (tester) async {
+    await tester.pumpWidget(const ToolkitMotoApp());
+    await tester.tap(find.text('ICCID Mode'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Input 7 digits IMSI'), findsOneWidget);
+    expect(find.text('موافق'), findsOneWidget);
+    expect(find.text('إلغاء'), findsOneWidget);
+  });
+
 }
 
