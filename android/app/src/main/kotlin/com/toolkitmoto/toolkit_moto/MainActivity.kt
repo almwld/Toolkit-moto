@@ -99,6 +99,20 @@ class MainActivity : FlutterActivity() {
         var euiccPresent = false
         var physicalSlot: Int? = null
         var uiccInfoAccess = "محجوب بصلاحيات Android"
+        val simSlots = mutableListOf<Map<String, Any>>()
+
+        runCatching {
+            for (index in 0 until telephony.activeModemCount) {
+                val slotManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) telephony else telephony
+                val slotState = slotManager.getSimState(index)
+                val slotHasCard = runCatching { slotManager.hasIccCard(index) }.getOrDefault(false)
+                simSlots.add(mapOf(
+                    "slot" to index,
+                    "present" to slotHasCard,
+                    "state" to simStateLabel(slotState)
+                ))
+            }
+        }
 
         runCatching {
             val cards = telephony.uiccCardsInfo
@@ -138,6 +152,7 @@ class MainActivity : FlutterActivity() {
         return mapOf(
             "available" to true,
             "simPresent" to simPresent,
+            "simSlots" to simSlots,
             "simState" to simStateLabel(simState),
             "serviceState" to serviceStateLabel,
             "dataNetworkType" to dataNetworkTypeLabel,
