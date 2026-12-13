@@ -88,6 +88,7 @@ class SimDiagnostics {
     required this.euiccPresent,
     required this.uiccInfoAccess,
     required this.simSlots,
+    required this.subscriptions,
     this.error,
   });
 
@@ -104,6 +105,7 @@ class SimDiagnostics {
   final bool euiccPresent;
   final String uiccInfoAccess;
   final List<Map<String, dynamic>> simSlots;
+  final List<Map<String, dynamic>> subscriptions;
   final String? error;
 
   factory SimDiagnostics.fromMap(Map<dynamic, dynamic> map) => SimDiagnostics(
@@ -127,6 +129,21 @@ class SimDiagnostics {
                   'state': slot['state']?.toString() ?? 'غير معروف',
                 })
             .toList(growable: false),
+        subscriptions: (map['subscriptions'] as List<dynamic>? ?? const [])
+            .whereType<Map<dynamic, dynamic>>()
+            .map((sub) => <String, dynamic>{
+                  'slot': sub['slot'],
+                  'carrier': sub['carrier']?.toString() ?? 'غير معروف',
+                  'simState': sub['simState']?.toString() ?? 'غير معروف',
+                  'serviceState': sub['serviceState']?.toString() ?? 'غير معروف',
+                  'registeredOperator': sub['registeredOperator']?.toString() ?? '',
+                  'registeredOperatorCode': sub['registeredOperatorCode']?.toString() ?? '',
+                  'dataNetworkType': sub['dataNetworkType']?.toString() ?? 'غير متاح',
+                  'voiceNetworkType': sub['voiceNetworkType']?.toString() ?? 'غير متاح',
+                  'roaming': sub['roaming'] == true,
+                  'carrierPrivileges': sub['carrierPrivileges'] == true,
+                })
+            .toList(growable: false),
         error: map['error']?.toString(),
       );
 
@@ -144,6 +161,7 @@ class SimDiagnostics {
         euiccPresent: false,
         uiccInfoAccess: 'لم تتم القراءة',
         simSlots: const [],
+        subscriptions: const [],
         error: message,
       );
 }
@@ -451,7 +469,23 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
               '${slot['present'] == true ? 'بطاقة مكتشفة' : 'لا توجد بطاقة'} — ${slot['state']}',
               slot['present'] == true ? Colors.greenAccent : Colors.orangeAccent,
             )),
-        _statusTile(Icons.cell_tower, 'حالة الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        _statusTile(Icons.cell_tower, 'حالة تسجيل الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        ..._diagnostics.subscriptions.map((sub) => Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('SIM ${(sub['slot'] as int?) ?? 0} — ${sub['carrier']}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text('حالة البطاقة: ${sub['simState']}'),
+                  Text('التسجيل: ${sub['serviceState']}'),
+                  Text('الشبكة المسجل عليها: ${(sub['registeredOperator'] as String).isEmpty ? 'لا توجد شبكة مسجلة ظاهرة' : sub['registeredOperator']}'),
+                  Text('رمز المشغّل المسجل: ${(sub['registeredOperatorCode'] as String).isEmpty ? 'غير متاح' : sub['registeredOperatorCode']}'),
+                  Text('شبكة البيانات: ${sub['dataNetworkType']} — الصوت: ${sub['voiceNetworkType']}'),
+                  Text(sub['roaming'] == true ? 'حالة التجوال: تجوال' : 'حالة التجوال: لا يظهر تجوال'),
+                ]),
+              ),
+            )),
         const SizedBox(height: 12),
         Card(
           child: Padding(
@@ -500,11 +534,14 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           OutlinedButton.icon(
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
-            label: const Text('منح إذن قراءة حالة الهاتف للتشخيص'),
+            label: const Text('منح أذونات قراءة حالة الشريحة والشبكة'),
           ),
         ],
         const SizedBox(height: 12),
-        const Text('لمنع تعطيل الخط: لا تدخل PIN أو PUK بالتخمين، ولا تستخدم أوامر SIM مجهولة. عند ظهور CARD_IO_ERROR أو استمرار عدم الاكتشاف بعد إعادة التركيب، يلزم فحص الشريحة والدرج لدى فني أو المشغّل.'),
+        const Text('بما أن البطاقة مقروءة لكن لا تسجل، ركّز على تسجيل الشبكة وليس APN: APN يؤثر على بيانات الإنترنت بعد التسجيل ولا يصلح رفض تسجيل الخط. جرّب اختيار الشبكة تلقائياً، ثم البحث اليدوي واختيار Yemen Mobile إن ظهرت. إذا رفضت الشبكة التسجيل، فقد تكون المشكلة تغطية أو حالة الخط أو تهيئة المشغّل أو توافق نمط الشبكة.'),
+        const SizedBox(height: 8),
+        const Text('لا تغيّر إعدادات الشبكة المخفية ولا تفرض LTE-only؛ استخدم أوضاع الشبكة التي يعرضها Android للهاتف. لا تدخل PIN/PUK بالتخمين.'),
+
       ],
     );
   }
@@ -530,6 +567,12 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
         ),
         _statusTile(Icons.verified_user_outlined, 'حالة SIM', _diagnostics.simState, Colors.tealAccent),
         _statusTile(Icons.cell_tower, 'التسجيل على الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        ..._diagnostics.subscriptions.map((sub) => _statusTile(
+              Icons.network_check,
+              'SIM ${sub['slot']} — ${sub['carrier']}',
+              '${sub['serviceState']} | ${(sub['registeredOperator'] as String).isEmpty ? 'لا يوجد مشغّل مسجل' : sub['registeredOperator']}',
+              sub['serviceState'] == 'مسجل على الشبكة' ? Colors.greenAccent : Colors.orangeAccent,
+            )),
         _statusTile(Icons.signal_cellular_alt, 'نوع شبكة البيانات', _diagnostics.dataNetworkType, Colors.lightBlueAccent),
         _statusTile(Icons.call, 'تسجيل IMS / VoLTE', 'غير متاح لصلاحيات هذا التطبيق؛ يلزم تحقق من النظام والمشغّل', Colors.orangeAccent),
         _statusTile(Icons.business, 'مشغل الشبكة', _diagnostics.carrier, Colors.purpleAccent),
@@ -560,7 +603,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           OutlinedButton.icon(
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
-            label: const Text('طلب إذن قراءة حالة الهاتف'),
+            label: const Text('طلب أذونات تشخيص الشريحة والشبكة'),
           ),
         ],
         const SizedBox(height: 12),
