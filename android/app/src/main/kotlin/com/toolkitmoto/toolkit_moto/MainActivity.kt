@@ -52,8 +52,12 @@ class MainActivity : FlutterActivity() {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
             checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
 
+    private fun hasNetworkDiagnosticsPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     private fun requestPhoneStatePermission(result: MethodChannel.Result) {
-        if (hasPhoneStatePermission()) {
+        if (hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()) {
             result.success(true)
             return
         }
@@ -62,7 +66,13 @@ class MainActivity : FlutterActivity() {
             return
         }
         permissionResult = result
-        requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), requestCodePhoneState)
+        val permissions = mutableListOf(Manifest.permission.READ_PHONE_STATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            !hasNetworkDiagnosticsPermission()
+        ) {
+            permissions.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        requestPermissions(permissions.toTypedArray(), requestCodePhoneState)
     }
 
     override fun onRequestPermissionsResult(
@@ -72,8 +82,7 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == requestCodePhoneState) {
-            val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            val granted = hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()
             permissionResult?.success(granted)
             permissionResult = null
         }
@@ -83,13 +92,13 @@ class MainActivity : FlutterActivity() {
         val telephony = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
             ?: return mapOf(
                 "available" to false,
-                "permissionGranted" to hasPhoneStatePermission(),
+                "permissionGranted" to (hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()),
                 "error" to "Telephony service is unavailable on this device."
             )
 
         val simState = runCatching { telephony.simState }.getOrDefault(TelephonyManager.SIM_STATE_UNKNOWN)
         val simPresent = runCatching { telephony.hasIccCard() }.getOrDefault(false)
-        val permissionGranted = hasPhoneStatePermission()
+        val permissionGranted = hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()
 
         var serviceStateLabel = "يتطلب إذن قراءة حالة الهاتف"
         var dataNetworkTypeLabel = "غير متاح"
