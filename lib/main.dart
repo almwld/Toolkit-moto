@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const ToolkitMotoApp());
 
@@ -316,9 +316,9 @@ class _ToolkitHomeState extends State<ToolkitHome> {
                 _diagnostics.uiccInfoAccess, Colors.orangeAccent),
           ],
           if (_mode == SimMode.yemenMobileProfile)
-            Card(
+            const Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: const [
@@ -335,9 +335,9 @@ class _ToolkitHomeState extends State<ToolkitHome> {
               ),
             ),
           if (_mode == SimMode.volte)
-            Card(
+            const Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: const [
