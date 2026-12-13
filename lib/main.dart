@@ -702,21 +702,34 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     }
     setState(() {
       _imsiBusy = true;
-      _imsiResult = 'جارٍ تجهيز Configure...';
+      _imsiResult = 'جارٍ التحقق من هوية القطعة ودعم بروتوكولها قبل أي إعداد...';
     });
     try {
-      await _channel.invokeMethod<void>(
+      final result = await _channel.invokeMapMethod<String, dynamic>(
         'configureIccidMode',
         <String, dynamic>{
           'imsiPrefix': prefix,
-          // User-reported controller marking; native registry keeps it blocked
-          // until the complete interposer model and protocol are verified.
+          // User-reported marking only. The native adapter must verify the
+          // complete product identity and authorized protocol before writing.
           'deviceMarking': 'ZL8322XBG3',
         },
       );
       if (!mounted) return;
-      setState(() => _imsiResult =
-          'اكتمل إرسال الطلب إلى واجهة القطعة. أعد فحص تسجيل الشبكة للتحقق من النتيجة الفعلية.');
+      final status = result?['status']?.toString() ?? 'NO_VERIFIABLE_RESULT';
+      if (status == 'NETWORK_VERIFIED') {
+        await _refreshDiagnostics();
+        if (!mounted) return;
+        setState(() => _imsiResult =
+            'تم تأكيد تسجيل الشبكة بعد قراءة مستقلة من Android.');
+      } else if (status == 'DEVICE_ACKNOWLEDGED') {
+        await _refreshDiagnostics();
+        if (!mounted) return;
+        setState(() => _imsiResult =
+            'القطعة أكدت استلام الإعداد، لكن تسجيل الشبكة لم يُؤكّد بعد. افحص حالة الخدمة أدناه.');
+      } else {
+        setState(() => _imsiResult =
+            'لم تُرجع القطعة نتيجة موثّقة ($status). لم يُعتبر الإعداد ناجحاً؛ راجع تشخيص الشريحة والقطعة.');
+      }
     } on PlatformException catch (error) {
       if (!mounted) return;
       setState(() => _imsiResult =
