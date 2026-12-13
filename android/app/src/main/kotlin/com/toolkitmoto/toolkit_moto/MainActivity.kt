@@ -42,6 +42,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
                     "getDeviceIdentity" -> result.success(readDeviceIdentity())
+                    "getPlatformCapabilities" -> result.success(readPlatformCapabilities())
                     "getSubscriberId" -> result.success(readSubscriberId())
                     "getInterposerAdapterCatalog" -> result.success(interposerAdapterCatalog())
                     "configureIccidMode" -> configureIccidMode(
@@ -81,6 +82,43 @@ class MainActivity : FlutterActivity() {
             "radioVersion" to runCatching { Build.getRadioVersion().orEmpty() }.getOrDefault("").ifBlank { "غير متاح" },
             "androidVersion" to Build.VERSION.RELEASE.orEmpty().ifBlank { "غير متاح" },
             "sdk" to Build.VERSION.SDK_INT.toString()
+        )
+    }
+
+    /**
+     * Reports the capabilities available to an ordinary installed app on this
+     * Android build. A false value is not worked around with hidden APIs.
+     */
+    private fun readPlatformCapabilities(): Map<String, Any?> {
+        val telephony = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+        val hasCarrierPrivileges = runCatching {
+            telephony?.hasCarrierPrivileges() == true
+        }.getOrDefault(false)
+        val canWriteApn = checkSelfPermission("android.permission.WRITE_APN_SETTINGS") ==
+            PackageManager.PERMISSION_GRANTED
+        val simSettingsAvailable = Intent("android.settings.SIM_SETTINGS")
+            .resolveActivity(packageManager) != null
+        val apnSettingsAvailable = Intent(Settings.ACTION_APN_SETTINGS)
+            .resolveActivity(packageManager) != null
+        val networkSettingsAvailable = Intent(Settings.ACTION_WIRELESS_SETTINGS)
+            .resolveActivity(packageManager) != null
+
+        return mapOf(
+            "manufacturer" to Build.MANUFACTURER,
+            "model" to Build.MODEL,
+            "androidRelease" to Build.VERSION.RELEASE,
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "hasTelephonyFeature" to packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
+            "hasSubscriptionService" to (getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE) != null),
+            "hasCarrierPrivileges" to hasCarrierPrivileges,
+            "canWriteApnSettings" to canWriteApn,
+            "canModifyRadioConfiguration" to false,
+            "canWriteSubscriberIdentity" to false,
+            "canAccessVendorImsPrivilegedApi" to false,
+            "simSettingsActivityAvailable" to simSettingsAvailable,
+            "apnSettingsActivityAvailable" to apnSettingsAvailable,
+            "wirelessSettingsActivityAvailable" to networkSettingsAvailable,
+            "privilegedActionsRequireSystemOrCarrierAuthorization" to true
         )
     }
 
