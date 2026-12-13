@@ -87,6 +87,7 @@ class SimDiagnostics {
     required this.uiccCardsCount,
     required this.euiccPresent,
     required this.uiccInfoAccess,
+    required this.simSlots,
     this.error,
   });
 
@@ -102,6 +103,7 @@ class SimDiagnostics {
   final int uiccCardsCount;
   final bool euiccPresent;
   final String uiccInfoAccess;
+  final List<Map<String, dynamic>> simSlots;
   final String? error;
 
   factory SimDiagnostics.fromMap(Map<dynamic, dynamic> map) => SimDiagnostics(
@@ -117,6 +119,14 @@ class SimDiagnostics {
         uiccCardsCount: map['uiccCardsCount'] is int ? map['uiccCardsCount'] as int : 0,
         euiccPresent: map['euiccPresent'] == true,
         uiccInfoAccess: map['uiccInfoAccess']?.toString() ?? 'غير متاح',
+        simSlots: (map['simSlots'] as List<dynamic>? ?? const [])
+            .whereType<Map<dynamic, dynamic>>()
+            .map((slot) => <String, dynamic>{
+                  'slot': slot['slot'],
+                  'present': slot['present'] == true,
+                  'state': slot['state']?.toString() ?? 'غير معروف',
+                })
+            .toList(growable: false),
         error: map['error']?.toString(),
       );
 
@@ -133,6 +143,7 @@ class SimDiagnostics {
         uiccCardsCount: 0,
         euiccPresent: false,
         uiccInfoAccess: 'لم تتم القراءة',
+        simSlots: const [],
         error: message,
       );
 }
@@ -434,6 +445,12 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
             _diagnostics.simPresent ? 'الهاتف اكتشف البطاقة' : 'الهاتف لا يؤكد اكتشاف البطاقة',
             _diagnostics.simPresent ? Colors.greenAccent : Colors.orangeAccent),
         _statusTile(Icons.verified, 'حالة البطاقة', simState, Colors.tealAccent),
+        ..._diagnostics.simSlots.map((slot) => _statusTile(
+              Icons.sim_card_outlined,
+              'منفذ SIM ${(slot['slot'] as int?) ?? 0}',
+              '${slot['present'] == true ? 'بطاقة مكتشفة' : 'لا توجد بطاقة'} — ${slot['state']}',
+              slot['present'] == true ? Colors.greenAccent : Colors.orangeAccent,
+            )),
         _statusTile(Icons.cell_tower, 'حالة الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
         const SizedBox(height: 12),
         Card(
