@@ -1,6 +1,8 @@
 package com.toolkitmoto.toolkit_moto
 
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.ServiceState
@@ -22,9 +24,27 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
                     "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
+                    "openSimSettings" -> openSettings("android.settings.SIM_SETTINGS", result)
+                    "openNetworkSettings" -> openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS, result)
+                    "openApnSettings" -> openSettings(Settings.ACTION_APN_SETTINGS, result)
+                    "openWirelessSettings" -> openSettings(Settings.ACTION_WIRELESS_SETTINGS, result)
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun openSettings(action: String, result: MethodChannel.Result) {
+        try {
+            val intent = Intent(action)
+            if (intent.resolveActivity(packageManager) == null) {
+                result.error("SETTINGS_UNAVAILABLE", "لا توجد شاشة إعدادات متاحة لهذا الإجراء على هذا الجهاز.", null)
+                return
+            }
+            startActivity(intent)
+            result.success(true)
+        } catch (error: Exception) {
+            result.error("SETTINGS_OPEN_FAILED", error.localizedMessage ?: "تعذر فتح إعدادات النظام.", null)
+        }
     }
 
     private fun hasPhoneStatePermission(): Boolean =
