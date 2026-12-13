@@ -1,0 +1,123 @@
+package com.toolkitmoto.toolkit_moto
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.telephony.ServiceState
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private val channelName = "com.toolkitmoto/telephony"
+    private val requestCodePhoneState = 7301
+    private var permissionResult: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getSimDiagnostics" -> result.success(readDiagnostics())
+                    "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun hasPhoneStatePermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestPhoneStatePermission(result: MethodChannel.Result) {
+        if (hasPhoneStatePermission()) {
+            result.success(true)
+            return
+        }
+        if (permissionResult != null) {
+            result.error("REQUEST_IN_PROGRESS", "A permission request is already active.", null)
+            return
+        }
+        permissionResult = result
+        requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), requestCodePhoneState)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == requestCodePhoneState) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            permissionResult?.success(granted)
+            permissionResult = null
+        }
+    }
+
+    private fun readDiagnostics(): Map<String, Any?> {
+        val telephony = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+            ?: return mapOf(
+                "available" to false,
+                "permissionGranted" to hasPhoneStatePermission(),
+                "error" to "Telephony service is unavailable on this device."
+            )
+
+        val simState = runCatching { telephony.simState }.getOrDefault(TelephonyManager.SIM_STATE_UNKNOWN)
+        val simPresent = runCatching { telephony.hasIccCard() }.getOrDefault(false)
+        val permissionGranted = hasPhoneStatePermission()
+
+        var serviceStateLabel = "يتطلب إذن قراءة حالة الهاتف"
+        var carrier = "غير متاح"
+        var slot: Int? = null
+
+        if (permissionGranted) {
+            serviceStateLabel = runCatching {
+                when (telephony.serviceState?.state) {
+                    ServiceState.STATE_IN_SERVICE -> "مسجل على الشبكة"
+                    ServiceState.STATE_OUT_OF_SERVICE -> "خارج الخدمة / غير مسجل"
+                    ServiceState.STATE_EMERGENCY_ONLY -> "مكالمات الطوارئ فقط"
+                    ServiceState.STATE_POWER_OFF -> "الراديو متوقف"
+                    else -> "حالة الشبكة غير معروفة"
+                }
+            }.getOrDefault("تعذر قراءة حالة الشبكة")
+
+            runCatching {
+                val subscriptions = getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+                val active = subscriptions.activeSubscriptionInfoList
+                val info = active?.firstOrNull()
+                if (info != null) {
+                    carrier = info.carrierName?.toString()?.takeIf { it.isNotBlank() } ?: "غير معروف"
+                    slot = info.simSlotIndex
+                }
+            }
+        }
+
+        return mapOf(
+            "available" to true,
+            "simPresent" to simPresent,
+            "simState" to simStateLabel(simState),
+            "serviceState" to serviceStateLabel,
+            "carrier" to carrier,
+            "slot" to slot,
+            "permissionGranted" to permissionGranted,
+            "error" to null
+        )
+    }
+
+    private fun simStateLabel(state: Int): String = when (state) {
+        TelephonyManager.SIM_STATE_ABSENT -> "لا توجد شريحة"
+        TelephonyManager.SIM_STATE_PIN_REQUIRED -> "تتطلب PIN"
+        TelephonyManager.SIM_STATE_PUK_REQUIRED -> "تتطلب PUK"
+        TelephonyManager.SIM_STATE_NETWORK_LOCKED -> "مقفلة على الشبكة"
+        TelephonyManager.SIM_STATE_READY -> "جاهزة"
+        TelephonyManager.SIM_STATE_NOT_READY -> "لم تجهز بعد"
+        TelephonyManager.SIM_STATE_PERM_DISABLED -> "معطلة نهائياً"
+        TelephonyManager.SIM_STATE_CARD_IO_ERROR -> "خطأ في قراءة البطاقة"
+        TelephonyManager.SIM_STATE_CARD_RESTRICTED -> "البطاقة مقيّدة"
+        else -> "غير معروف"
+    }
+}
