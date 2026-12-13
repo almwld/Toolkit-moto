@@ -25,6 +25,7 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 ## Current implementation
 
 - Three Flutter screens: modes, configuration, and diagnostics.
+- Original Toolkit Moto SVG brand mark plus Android adaptive and legacy vector launcher icons.
 - Kotlin Android telephony bridge.
 - Reads SIM presence/state and network service registration where Android permits.
 - Reports carrier privileges and UICC visibility where available.
@@ -40,15 +41,7 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 
 ## Build status
 
-The repository contains Flutter UI and Kotlin telephony bridge source. The Android host project/Gradle wrapper has not yet been generated in this branch, so an installable APK and on-device hardware verification are not yet available.
-
-Generate the Android host with:
-
-```bash
-flutter create --platforms=android --org com.toolkitmoto --project-name toolkit_moto .
-```
-
-Then retain the custom `MainActivity.kt` and manifest integration, run `flutter pub get`, `flutter analyze`, and `flutter test`, and build/test on the XT2413V with the Yemen Mobile SIM.
+GitHub Actions generates the Android host project, restores the committed Kotlin telephony bridge, manifest, and custom launcher resources, then builds debug and release APKs split by ABI. A downloadable APK is available only after the latest workflow run succeeds and publishes its artifact. Compilation does not verify carrier provisioning or device-specific VoLTE behavior.
 
 ## Development checks
 
