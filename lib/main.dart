@@ -70,6 +70,10 @@ class SimDiagnostics {
     required this.carrier,
     required this.slot,
     required this.permissionGranted,
+    required this.carrierPrivileges,
+    required this.uiccCardsCount,
+    required this.euiccPresent,
+    required this.uiccInfoAccess,
     this.error,
   });
 
@@ -80,6 +84,10 @@ class SimDiagnostics {
   final String carrier;
   final int? slot;
   final bool permissionGranted;
+  final bool carrierPrivileges;
+  final int uiccCardsCount;
+  final bool euiccPresent;
+  final String uiccInfoAccess;
   final String? error;
 
   factory SimDiagnostics.fromMap(Map<dynamic, dynamic> map) => SimDiagnostics(
@@ -90,6 +98,10 @@ class SimDiagnostics {
         carrier: map['carrier']?.toString() ?? 'غير متاح',
         slot: map['slot'] is int ? map['slot'] as int : null,
         permissionGranted: map['permissionGranted'] == true,
+        carrierPrivileges: map['carrierPrivileges'] == true,
+        uiccCardsCount: map['uiccCardsCount'] is int ? map['uiccCardsCount'] as int : 0,
+        euiccPresent: map['euiccPresent'] == true,
+        uiccInfoAccess: map['uiccInfoAccess']?.toString() ?? 'غير متاح',
         error: map['error']?.toString(),
       );
 
@@ -101,6 +113,10 @@ class SimDiagnostics {
         carrier: 'غير متاح',
         slot: null,
         permissionGranted: false,
+        carrierPrivileges: false,
+        uiccCardsCount: 0,
+        euiccPresent: false,
+        uiccInfoAccess: 'لم تتم القراءة',
         error: message,
       );
 }
@@ -293,6 +309,14 @@ class _ToolkitHomeState extends State<ToolkitHome> {
         _statusTile(Icons.numbers, 'منفذ SIM', _diagnostics.slot?.toString() ?? 'غير متاح', Colors.blueGrey),
         _statusTile(Icons.lock_outline, 'إذن قراءة حالة الهاتف',
             _diagnostics.permissionGranted ? 'ممنوح' : 'غير ممنوح', Colors.orangeAccent),
+        _statusTile(Icons.verified_user, 'امتيازات شركة الاتصالات',
+            _diagnostics.carrierPrivileges ? 'موجودة' : 'غير ممنوحة لهذا التطبيق', Colors.tealAccent),
+        _statusTile(Icons.sim_card_outlined, 'بطاقات UICC المرئية',
+            '${_diagnostics.uiccCardsCount} بطاقة', Colors.lightBlueAccent),
+        _statusTile(Icons.phonelink, 'eUICC',
+            _diagnostics.euiccPresent ? 'موجودة' : 'غير مكتشفة', Colors.purpleAccent),
+        _statusTile(Icons.admin_panel_settings, 'صلاحية تفاصيل البطاقة',
+            _diagnostics.uiccInfoAccess, Colors.orangeAccent),
         _statusTile(Icons.receipt_long, 'آخر عملية', _operation, Colors.amber),
         if (_diagnostics.error != null)
           _statusTile(Icons.info_outline, 'ملاحظة النظام', _diagnostics.error!, Colors.orangeAccent),
