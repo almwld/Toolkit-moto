@@ -103,9 +103,18 @@ class MainActivity : FlutterActivity() {
 
         runCatching {
             for (index in 0 until telephony.activeModemCount) {
-                val slotManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) telephony else telephony
-                val slotState = slotManager.getSimState(index)
-                val slotHasCard = runCatching { slotManager.hasIccCard(index) }.getOrDefault(false)
+                val slotState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    telephony.getSimState(index)
+                } else if (index == 0) {
+                    telephony.simState
+                } else {
+                    TelephonyManager.SIM_STATE_UNKNOWN
+                }
+                val slotHasCard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    runCatching { telephony.hasIccCard(index) }.getOrDefault(false)
+                } else {
+                    index == 0 && simPresent
+                }
                 simSlots.add(mapOf(
                     "slot" to index,
                     "present" to slotHasCard,
