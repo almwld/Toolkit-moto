@@ -4,6 +4,13 @@ import android.Manifest
 import android.content.Intent
 import android.provider.Settings
 import android.content.pm.PackageManager
+import android.content.pm.PackageInfo
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import android.os.Build
 import android.telephony.ServiceState
 import android.telephony.SubscriptionManager
@@ -14,11 +21,22 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.toolkitmoto/telephony"
+    private val diagnosticsChannelName = "com.almwld.toolkit_moto/diagnostics"
     private val requestCodePhoneState = 7301
     private var permissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, diagnosticsChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "probeSimSubscription" -> result.success(probeSimSubscription(call.argument<Int>("preferredSlotIndex")))
+                    "probeNetworkRegistration" -> result.success(probeNetworkRegistration(call.argument<Int>("subscriptionId")))
+                    "probeStkAvailability" -> result.success(probeStkAvailability())
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -320,6 +338,190 @@ class MainActivity : FlutterActivity() {
             "uiccInfoAccess" to uiccInfoAccess,
             "error" to null
         )
+    }
+
+
+    private fun diagnosticTimestamp(): String {
+        val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        formatter.timeZone = TimeZone.getTimeZone("UTC")
+        return formatter.format(Date())
+    }
+
+    private fun probeSimSubscription(preferredSlotIndex: Int?): Map<String, Any?> {
+        if (!hasPhoneStatePermission()) return mapOf(
+            "availability" to "permissionDenied",
+            "slotIndex" to preferredSlotIndex,
+            "targetDeviceModel" to Build.MODEL,
+            "usesUsbOtg" to false,
+            "notes" to "READ_PHONE_STATE غير ممنوح وقت الفحص."
+        )
+
+        val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+            ?: return mapOf("availability" to "unavailable", "notes" to "TelephonyManager غير متاح.")
+        val sm = getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
+        var subscriptionError: String? = null
+        val active = try {
+            sm?.activeSubscriptionInfoList.orEmpty()
+        } catch (e: SecurityException) {
+            subscriptionError = "SubscriptionManager محجوب: ${e.message ?: "SecurityException"}"
+            emptyList()
+        } catch (e: RuntimeException) {
+            subscriptionError = "تعذر تعداد الاشتراكات: ${e.message ?: e.javaClass.simpleName}"
+            emptyList()
+        }
+        val chosen = if (preferredSlotIndex != null) {
+            active.firstOrNull { it.simSlotIndex == preferredSlotIndex }
+        } else active.firstOrNull()
+        val slot = preferredSlotIndex ?: chosen?.simSlotIndex ?: 0
+        val simState = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tm.getSimState(slot) else tm.simState
+        } catch (e: SecurityException) {
+            return mapOf("availability" to "permissionDenied", "slotIndex" to slot,
+                "targetDeviceModel" to Build.MODEL, "usesUsbOtg" to false,
+                "notes" to "قراءة SIM_STATE محجوبة: ${e.message}")
+        } catch (e: Exception) {
+            TelephonyManager.SIM_STATE_UNKNOWN
+        }
+        val slots = mutableListOf<Map<String, Any?>>()
+        val slotCount = try { tm.activeModemCount.coerceAtLeast(1) } catch (_: Exception) { 1 }
+        for (index in 0 until slotCount) {
+            val state = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tm.getSimState(index) else tm.simState
+            } catch (_: Exception) { TelephonyManager.SIM_STATE_UNKNOWN }
+            slots.add(mapOf("slotIndex" to index, "simStateRaw" to state,
+                "simStateLabel" to mapSimStateLabel(state)))
+        }
+        return mapOf(
+            "availability" to if (subscriptionError == null) "available" else "partiallyAvailable",
+            "capturedAtUtc" to diagnosticTimestamp(),
+            "slotIndex" to slot,
+            "subscriptionId" to chosen?.subscriptionId,
+            "activeSubscriptionCount" to active.size,
+            "simStateRaw" to simState,
+            "simStateLabel" to mapSimStateLabel(simState),
+            "carrierNameFromSim" to chosen?.carrierName?.toString(),
+            "countryIsoFromSim" to chosen?.countryIso,
+            "targetDeviceModel" to Build.MODEL,
+            "usesUsbOtg" to false,
+            "slots" to slots,
+            "notes" to (subscriptionError ?: "قراءة من SubscriptionManager وTelephonyManager.")
+        )
+    }
+
+    private fun probeNetworkRegistration(subscriptionId: Int?): Map<String, Any?> {
+        val capturedAt = diagnosticTimestamp()
+        if (!hasPhoneStatePermission()) return mapOf(
+            "availability" to "permissionDenied",
+            "capturedAtUtc" to capturedAt,
+            "isRegisteredOnNetwork" to null,
+            "notes" to "READ_PHONE_STATE غير ممنوح وقت الفحص."
+        )
+        val base = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+            ?: return mapOf("availability" to "unavailable", "capturedAtUtc" to capturedAt,
+                "isRegisteredOnNetwork" to null, "notes" to "TelephonyManager غير متاح.")
+        val tm = try {
+            if (subscriptionId != null && subscriptionId >= 0)
+                base.createForSubscriptionId(subscriptionId) else base
+        } catch (e: Exception) {
+            return mapOf("availability" to "unavailable", "capturedAtUtc" to capturedAt,
+                "isRegisteredOnNetwork" to null, "notes" to "تعذر إنشاء TelephonyManager للاشتراك: ${e.message}")
+        }
+        var serviceStateRaw: Int? = null
+        var serviceStateLabel = "غير متاح"
+        var serviceStateError: String? = null
+        try {
+            val state = tm.serviceState?.state
+            serviceStateRaw = state
+            serviceStateLabel = when (state) {
+                ServiceState.STATE_IN_SERVICE -> "IN_SERVICE"
+                ServiceState.STATE_OUT_OF_SERVICE -> "OUT_OF_SERVICE"
+                ServiceState.STATE_EMERGENCY_ONLY -> "EMERGENCY_ONLY"
+                ServiceState.STATE_POWER_OFF -> "POWER_OFF"
+                else -> "UNKNOWN"
+            }
+        } catch (e: SecurityException) {
+            serviceStateError = "قراءة ServiceState محجوبة: ${e.message}"
+        } catch (e: Exception) {
+            serviceStateError = "تعذر قراءة ServiceState: ${e.message}"
+        }
+        val dataState = try { tm.dataState } catch (_: Exception) { TelephonyManager.DATA_DISCONNECTED }
+        val operator = try { tm.networkOperator } catch (_: Exception) { null }
+        val operatorName = try { tm.networkOperatorName } catch (_: Exception) { null }
+        val countryIso = try { tm.networkCountryIso } catch (_: Exception) { null }
+        val networkType = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) tm.dataNetworkType else tm.networkType
+        } catch (_: SecurityException) { -1 } catch (_: Exception) { -1 }
+        val registered = serviceStateRaw == ServiceState.STATE_IN_SERVICE
+        return mapOf(
+            "availability" to if (serviceStateRaw != null) "available" else "partiallyAvailable",
+            "capturedAtUtc" to capturedAt,
+            "subscriptionId" to subscriptionId,
+            "operatorName" to operatorName,
+            "operatorNumericMccMnc" to operator,
+            "networkCountryIso" to countryIso,
+            "networkTypeRaw" to networkType,
+            "networkTypeLabel" to if (networkType >= 0) networkTypeLabel(networkType) else "PERMISSION_OR_SYSTEM_RESTRICTED",
+            "dataStateRaw" to dataState,
+            "dataStateLabel" to when (dataState) {
+                TelephonyManager.DATA_CONNECTED -> "CONNECTED"
+                TelephonyManager.DATA_CONNECTING -> "CONNECTING"
+                TelephonyManager.DATA_SUSPENDED -> "SUSPENDED"
+                TelephonyManager.DATA_DISCONNECTED -> "DISCONNECTED"
+                else -> "UNKNOWN"
+            },
+            "serviceStateRaw" to serviceStateRaw,
+            "serviceStateLabel" to serviceStateLabel,
+            "isRegisteredOnNetwork" to if (serviceStateRaw != null) registered else null,
+            "notes" to (serviceStateError ?: "التسجيل محسوب حصراً من ServiceState.STATE_IN_SERVICE؛ اتصال البيانات وحده لا يثبت التسجيل.")
+        )
+    }
+
+    private fun probeStkAvailability(): Map<String, Any?> {
+        val packageName = "com.android.stk"
+        val installed = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+            true
+        } catch (_: PackageManager.NameNotFoundException) { false }
+        catch (e: Exception) { return mapOf(
+            "availability" to "unavailable", "stkPackageName" to packageName,
+            "isPackageInstalled" to null, "isLaunchableOrExposed" to null,
+            "notes" to "تعذر الاستعلام عن حزمة STK: ${e.message}"
+        ) }
+        val launchIntent = if (installed) packageManager.getLaunchIntentForPackage(packageName) else null
+        return mapOf(
+            "availability" to when {
+                !installed -> "unsupportedByOsOrCarrier"
+                launchIntent != null -> "available"
+                else -> "installedNotLaunchable"
+            },
+            "capturedAtUtc" to diagnosticTimestamp(),
+            "stkPackageName" to packageName,
+            "isPackageInstalled" to installed,
+            "isLaunchableOrExposed" to (launchIntent != null),
+            "notes" to when {
+                !installed -> "لم تظهر حزمة com.android.stk؛ قد يستخدم الجهاز حزمة مختلفة أو تكون مخفية/غير مثبتة."
+                launchIntent != null -> "الحزمة مثبتة ولها نقطة تشغيل عامة. هذا لا يثبت أن الشريحة تعرض قائمة STK."
+                else -> "الحزمة مثبتة لكن لا توجد نقطة تشغيل عامة؛ قد تكون واجهة النظام داخلية أو تُستدعى عند أحداث SIM Toolkit."
+            }
+        )
+    }
+
+    private fun mapSimStateLabel(state: Int): String = when (state) {
+        TelephonyManager.SIM_STATE_ABSENT -> "SIM_STATE_ABSENT"
+        TelephonyManager.SIM_STATE_PIN_REQUIRED -> "SIM_STATE_PIN_REQUIRED"
+        TelephonyManager.SIM_STATE_PUK_REQUIRED -> "SIM_STATE_PUK_REQUIRED"
+        TelephonyManager.SIM_STATE_NETWORK_LOCKED -> "SIM_STATE_NETWORK_LOCKED"
+        TelephonyManager.SIM_STATE_READY -> "SIM_STATE_READY"
+        TelephonyManager.SIM_STATE_NOT_READY -> "SIM_STATE_NOT_READY"
+        TelephonyManager.SIM_STATE_PERM_DISABLED -> "SIM_STATE_PERM_DISABLED"
+        TelephonyManager.SIM_STATE_CARD_IO_ERROR -> "SIM_STATE_CARD_IO_ERROR"
+        TelephonyManager.SIM_STATE_CARD_RESTRICTED -> "SIM_STATE_CARD_RESTRICTED"
+        else -> "SIM_STATE_UNKNOWN"
     }
 
     private fun networkTypeLabel(type: Int): String = when (type) {
