@@ -227,10 +227,15 @@ class MainActivity : FlutterActivity() {
                 } else {
                     TelephonyManager.SIM_STATE_UNKNOWN
                 }
-                val slotHasCard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    runCatching { telephony.hasIccCard(index) }.getOrDefault(false)
+                val slotHasCard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    runCatching {
+                        telephony.uiccCardsInfo.any { it.slotIndex == index }
+                    }.getOrElse {
+                        slotState != TelephonyManager.SIM_STATE_ABSENT &&
+                            slotState != TelephonyManager.SIM_STATE_UNKNOWN
+                    }
                 } else {
-                    index == 0 && simPresent
+                    index == 0 && runCatching { telephony.hasIccCard() }.getOrDefault(simPresent)
                 }
                 simSlots.add(mapOf(
                     "slot" to index,
