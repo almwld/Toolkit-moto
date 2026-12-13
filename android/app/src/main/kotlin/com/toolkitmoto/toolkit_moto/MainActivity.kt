@@ -50,9 +50,18 @@ class MainActivity : FlutterActivity() {
                         result
                     )
                     "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
-                    "openSimSettings" -> openSettings("android.settings.SIM_SETTINGS", result)
+                    "openSimSettings", "openDualSimSettings" -> openSettingsWithFallback(
+                        listOf("android.settings.SIM_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS),
+                        result
+                    )
                     "openNetworkSettings" -> openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS, result)
-                    "openApnSettings" -> openSettings(Settings.ACTION_APN_SETTINGS, result)
+                    "openApnSettings" -> openApnSettings(call.argument<Int>("subscriptionId"), result)
+                    "openImsSettings" -> openSettingsWithFallback(
+                        // Android has no public, universal IMS settings action. Motorola builds
+                        // commonly expose VoLTE under the selected SIM's mobile-network settings.
+                        listOf(Settings.ACTION_WIRELESS_SETTINGS),
+                        result
+                    )
                     "openWirelessSettings" -> openSettings(Settings.ACTION_WIRELESS_SETTINGS, result)
                     "openAirplaneSettings" -> openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS, result)
                     else -> result.notImplemented()
@@ -127,18 +136,41 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private fun openSettings(action: String, result: MethodChannel.Result) {
+    private fun openApnSettings(subscriptionId: Int?, result: MethodChannel.Result) {
+        val intent = Intent(Settings.ACTION_APN_SETTINGS)
+        if (subscriptionId != null && subscriptionId >= 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intent.putExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, subscriptionId)
+        }
         try {
-            val intent = Intent(action)
             if (intent.resolveActivity(packageManager) == null) {
-                result.error("SETTINGS_UNAVAILABLE", "لا توجد شاشة إعدادات متاحة لهذا الإجراء على هذا الجهاز.", null)
+                result.error("SETTINGS_UNAVAILABLE", "لا توجد شاشة APN متاحة على هذا الجهاز.", null)
                 return
             }
             startActivity(intent)
             result.success(true)
         } catch (error: Exception) {
+            result.error("SETTINGS_OPEN_FAILED", error.localizedMessage ?: "تعذر فتح إعدادات APN.", null)
+        }
+    }
+
+    private fun openSettingsWithFallback(actions: List<String>, result: MethodChannel.Result) {
+        try {
+            val selected = actions.firstNotNullOfOrNull { action ->
+                Intent(action).takeIf { it.resolveActivity(packageManager) != null }
+            }
+            if (selected == null) {
+                result.error("SETTINGS_UNAVAILABLE", "لا توجد شاشة إعدادات متوافقة لهذا الإجراء على هذا الجهاز.", null)
+                return
+            }
+            startActivity(selected)
+            result.success(true)
+        } catch (error: Exception) {
             result.error("SETTINGS_OPEN_FAILED", error.localizedMessage ?: "تعذر فتح إعدادات النظام.", null)
         }
+    }
+
+    private fun openSettings(action: String, result: MethodChannel.Result) {
+        openSettingsWithFallback(listOf(action), result)
     }
 
     private fun hasPhoneStatePermission(): Boolean =
@@ -284,6 +316,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }.getOrDefault("تعذر قراءة حالة الشبكة")
                     mapOf(
+                        "subscriptionId" to info.subscriptionId,
                         "slot" to info.simSlotIndex,
                         "carrier" to (info.carrierName?.toString()?.takeIf { it.isNotBlank() } ?: "غير معروف"),
                         "simState" to simStateLabel(runCatching { subTelephony.simState }.getOrDefault(TelephonyManager.SIM_STATE_UNKNOWN)),
