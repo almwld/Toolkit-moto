@@ -100,7 +100,10 @@ class ActivationIntelligenceEngine {
     }
 
     final service = serviceState.toLowerCase();
-    final registered = service.contains('مسجل') ||
+    final registered =
+        (service.contains('مسجل على الشبكة') &&
+            !service.contains('غير مسجل') &&
+            !service.contains('خارج الخدمة')) ||
         service.contains('in service') ||
         service.contains('state_in_service');
     final radioOff = service.contains('متوقف') ||
