@@ -767,13 +767,16 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           : network.isRegisteredOnNetwork == false
               ? 'خارج الخدمة / غير مسجل'
               : network.serviceStateLabel ?? 'غير معروف';
+      final simState = report.sim.simStateLabel ?? _diagnostics.simState;
+      final simPresent = simState != 'SIM_STATE_ABSENT' &&
+          simState != 'SIM_STATE_UNKNOWN' &&
+          report.sim.availability != ProbeAvailability.unavailable;
       final assessment = const ActivationIntelligenceEngine().assess(
         diagnosticsAvailable: report.sim.availability == ProbeAvailability.available ||
             report.sim.availability == ProbeAvailability.partiallyAvailable,
         phonePermissionGranted: _diagnostics.permissionGranted,
-        simPresent: report.sim.isReady ||
-            report.sim.simStateLabel == 'SIM_STATE_READY',
-        simState: report.sim.simStateLabel ?? _diagnostics.simState,
+        simPresent: simPresent,
+        simState: simState,
         serviceState: serviceLabel,
         dataNetworkType: network.networkTypeLabel ?? _diagnostics.dataNetworkType,
         dataState: network.dataStateLabel ?? 'UNKNOWN',
