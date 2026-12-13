@@ -77,9 +77,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('مركز إصلاح ظهور الشريحة'), findsOneWidget);
-    expect(find.text('فتح إعدادات شرائح SIM'), findsOneWidget);
-    expect(find.text('فتح اختيار مشغل الشبكة'), findsOneWidget);
-    expect(find.text('فتح إعدادات APN'), findsOneWidget);
+
+    for (final label in [
+      'فتح إعدادات شرائح SIM',
+      'فتح اختيار مشغل الشبكة',
+      'فتح إعدادات APN',
+    ]) {
+      final action = find.text(label);
+      await tester.scrollUntilVisible(action, 240);
+      expect(action, findsOneWidget);
+    }
   });
 
   testWidgets('opens a selected mode configuration', (tester) async {
