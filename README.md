@@ -28,6 +28,7 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 - Original Toolkit Moto SVG brand mark plus Android adaptive and legacy vector launcher icons.
 - SIM visibility recovery guidance with per-slot SIM state, and shortcuts to Android SIM, network-operator, APN, and wireless settings. The app refreshes diagnostics when returning from system settings.
 - Kotlin Android telephony bridge.
+- Hardware identity screen reads handset manufacturer, brand, model, board, hardware name, Android version, SDK, and radio/baseband version exposed by Android.
 - Reads SIM presence/state and network service registration per active subscription where Android permits.
 - Shows registered operator name/code, voice/data network types, and roaming status for each active SIM.
 - Requests approximate location only when the user enables network diagnostics, because Android gates portions of service-state data behind this permission; the app does not request precise location or use location for tracking.
@@ -40,7 +41,11 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 
 See [Hardware Adapter Registry](docs/HARDWARE_ADAPTER_REGISTRY.md). Each interposer requires its own verified identity, supported Android transport, vendor SDK or authorized protocol specification, command/response parser, and independent network-registration verification.
 
-The marking `ZL8322XBG3` has been recorded as user-reported hardware information, not as a verified complete interposer model. Its vendor/product mapping and protocol are not yet established, so Configure remains safely disabled for it. This prevents a guessed APDU or unrelated device command from being sent.
+The app now includes a Hardware screen that reads the handset manufacturer/model and radio version from Android. The marking `ZL8322XBG3` is displayed as user-reported hardware information, not as a verified complete interposer model. The accessory manufacturer and full commercial model remain unknown: Android's ordinary telephony API cannot identify a passive SIM interposer through the internal SIM slot. Its vendor/product mapping and protocol are not yet established, so Configure remains safely disabled for it. This prevents a guessed APDU or unrelated device command from being sent.
+
+## Configuration catalog
+
+The Hardware screen catalogs the supported diagnostic/configuration areas: SIM/UICC/eUICC visibility, network registration and operator, data/voice network type, APN guidance, VoLTE/IMS guidance, Android SIM Toolkit (STK), and vendor-specific adapter Configure. Read-only diagnostics and user-mediated Android settings are distinguished from privileged writes. APN values are shown for manual entry; the app does not silently alter carrier settings or force radio modes.
 
 ## Android and SIM limitations
 
