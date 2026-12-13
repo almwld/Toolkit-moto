@@ -368,7 +368,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           ],
           if (_mode == SimMode.uicc) ...[
             _statusTile(Icons.sim_card_outlined, 'بطاقات UICC المرئية',
-                '${_diagnostics.uiccCardsCount} بطاقة', Colors.lightBlueAccent),
+                '${_diagnostics.uiccCardsCount < 0 ? 'غير متاح بصلاحية التطبيق' : '${_diagnostics.uiccCardsCount} بطاقة'}', Colors.lightBlueAccent),
             _statusTile(Icons.phonelink, 'eUICC',
                 _diagnostics.euiccPresent ? 'موجودة' : 'غير مكتشفة', Colors.purpleAccent),
             _statusTile(Icons.admin_panel_settings, 'صلاحية تفاصيل البطاقة',
@@ -598,7 +598,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
         _statusTile(Icons.verified_user, 'امتيازات شركة الاتصالات',
             _diagnostics.carrierPrivileges ? 'موجودة' : 'غير ممنوحة لهذا التطبيق', Colors.tealAccent),
         _statusTile(Icons.sim_card_outlined, 'بطاقات UICC المرئية',
-            '${_diagnostics.uiccCardsCount} بطاقة', Colors.lightBlueAccent),
+            '${_diagnostics.uiccCardsCount < 0 ? 'غير متاح بصلاحية التطبيق' : '${_diagnostics.uiccCardsCount} بطاقة'}', Colors.lightBlueAccent),
         _statusTile(Icons.phonelink, 'eUICC',
             _diagnostics.euiccPresent ? 'موجودة' : 'غير مكتشفة', Colors.purpleAccent),
         _statusTile(Icons.admin_panel_settings, 'صلاحية تفاصيل البطاقة',
