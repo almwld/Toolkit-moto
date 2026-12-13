@@ -40,8 +40,8 @@ enum SimMode { iccid, tmsi, autoLte5g, cdma, gsm, sixS, background, reactivate }
 extension SimModeLabel on SimMode {
   String get label => switch (this) {
         SimMode.iccid => 'ICCID / معلومات البطاقة',
-        SimMode.tmsi => 'TMSI LTE / 5G',
-        SimMode.autoLte5g => 'اختيار الشبكة تلقائياً',
+        SimMode.tmsi => 'حالة تسجيل LTE / 4G',
+        SimMode.autoLte5g => 'شبكة LTE / 4G تلقائياً',
         SimMode.cdma => 'CDMA',
         SimMode.gsm => 'GSM / LTE',
         SimMode.sixS => '6S',
@@ -51,8 +51,8 @@ extension SimModeLabel on SimMode {
 
   String get detail => switch (this) {
         SimMode.iccid => 'عرض معلومات البطاقة التي يسمح Android بقراءتها.',
-        SimMode.tmsi => 'عرض حالة التسجيل؛ لا يمكن للتطبيق فرض هوية TMSI.',
-        SimMode.autoLte5g => 'عرض حالة الشبكة التي اختارها نظام الهاتف.',
+        SimMode.tmsi => 'قراءة حالة تسجيل الهاتف على شبكة يمن موبايل؛ لا يمكن للتطبيق فرض هوية TMSI.',
+        SimMode.autoLte5g => 'عرض حالة الشبكة التي اختارها نظام الهاتف؛ لا يغيّر التطبيق إعدادات المودم.',
         SimMode.cdma => 'عرض التوافق الذي يتيحه مودم الهاتف والشبكة.',
         SimMode.gsm => 'تشخيص حالة SIM وتسجيل خدمة الهاتف.',
         SimMode.sixS => 'ملف غير موثق؛ لن يتم إرسال أوامر غير معروفة.',
@@ -261,6 +261,22 @@ class _ToolkitHomeState extends State<ToolkitHome> {
         const SizedBox(height: 8),
         Text(_mode.detail),
         const SizedBox(height: 18),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+              Text('ملف يمن موبايل 4G', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              SizedBox(height: 8),
+              Text('APN: ymdata'),
+              Text('اسم المستخدم: ymdata'),
+              Text('كلمة المرور: ymdata'),
+              SizedBox(height: 8),
+              Text('أدخل هذه القيم يدوياً من إعدادات نقاط الوصول إذا كانت مطلوبة. التطبيق لا يغيّر APN أو إعدادات المشغّل تلقائياً.'),
+              SizedBox(height: 8),
+              Text('لتفعيل VoLTE على الخط: أرسل VoLTE إلى 123 مجاناً، ثم تحقق من ظهور خيار مكالمات 4G ومن دعم نسخة النظام للشبكة.'),
+            ]),
+          ),
+        ),
         Card(
           child: ListTile(
             leading: const Icon(Icons.sim_card_outlined),
