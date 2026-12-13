@@ -67,6 +67,7 @@ class SimDiagnostics {
     required this.simPresent,
     required this.simState,
     required this.serviceState,
+    required this.dataNetworkType,
     required this.carrier,
     required this.slot,
     required this.permissionGranted,
@@ -81,6 +82,7 @@ class SimDiagnostics {
   final bool simPresent;
   final String simState;
   final String serviceState;
+  final String dataNetworkType;
   final String carrier;
   final int? slot;
   final bool permissionGranted;
@@ -95,6 +97,7 @@ class SimDiagnostics {
         simPresent: map['simPresent'] == true,
         simState: map['simState']?.toString() ?? 'غير معروف',
         serviceState: map['serviceState']?.toString() ?? 'غير معروف',
+        dataNetworkType: map['dataNetworkType']?.toString() ?? 'غير متاح',
         carrier: map['carrier']?.toString() ?? 'غير متاح',
         slot: map['slot'] is int ? map['slot'] as int : null,
         permissionGranted: map['permissionGranted'] == true,
@@ -110,6 +113,7 @@ class SimDiagnostics {
         simPresent: false,
         simState: 'لم تتم القراءة',
         serviceState: 'لم تتم القراءة',
+        dataNetworkType: 'لم تتم القراءة',
         carrier: 'غير متاح',
         slot: null,
         permissionGranted: false,
@@ -321,6 +325,7 @@ class _ToolkitHomeState extends State<ToolkitHome> {
         ),
         _statusTile(Icons.verified_user_outlined, 'حالة SIM', _diagnostics.simState, Colors.tealAccent),
         _statusTile(Icons.cell_tower, 'التسجيل على الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        _statusTile(Icons.signal_cellular_alt, 'نوع شبكة البيانات', _diagnostics.dataNetworkType, Colors.lightBlueAccent),
         _statusTile(Icons.business, 'مشغل الشبكة', _diagnostics.carrier, Colors.purpleAccent),
         _statusTile(Icons.numbers, 'منفذ SIM', _diagnostics.slot?.toString() ?? 'غير متاح', Colors.blueGrey),
         _statusTile(Icons.lock_outline, 'إذن قراءة حالة الهاتف',
