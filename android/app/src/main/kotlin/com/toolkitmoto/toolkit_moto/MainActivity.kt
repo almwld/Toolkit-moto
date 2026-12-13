@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
+                    "getDeviceIdentity" -> result.success(readDeviceIdentity())
                     "getSubscriberId" -> result.success(readSubscriberId())
                     "getInterposerAdapterCatalog" -> result.success(interposerAdapterCatalog())
                     "configureIccidMode" -> configureIccidMode(
@@ -39,6 +40,21 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun readDeviceIdentity(): Map<String, String> {
+        return mapOf(
+            "manufacturer" to Build.MANUFACTURER.orEmpty().ifBlank { "غير متاح" },
+            "brand" to Build.BRAND.orEmpty().ifBlank { "غير متاح" },
+            "model" to Build.MODEL.orEmpty().ifBlank { "غير متاح" },
+            "device" to Build.DEVICE.orEmpty().ifBlank { "غير متاح" },
+            "product" to Build.PRODUCT.orEmpty().ifBlank { "غير متاح" },
+            "board" to Build.BOARD.orEmpty().ifBlank { "غير متاح" },
+            "hardware" to Build.HARDWARE.orEmpty().ifBlank { "غير متاح" },
+            "radioVersion" to runCatching { Build.getRadioVersion().orEmpty() }.getOrDefault("").ifBlank { "غير متاح" },
+            "androidVersion" to Build.VERSION.RELEASE.orEmpty().ifBlank { "غير متاح" },
+            "sdk" to Build.VERSION.SDK_INT.toString()
+        )
     }
 
     /**
