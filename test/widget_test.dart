@@ -9,6 +9,8 @@ void main() {
     expect(find.text('التهيئة'), findsOneWidget);
     expect(find.text('التشخيص'), findsOneWidget);
     expect(find.text('أوضاع الشريحة'), findsOneWidget);
+    expect(find.text('تسجيل IMS / VoLTE'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('Toolkit Moto'))), TextDirection.rtl);
   });
 
   testWidgets('opens a selected mode configuration', (tester) async {
