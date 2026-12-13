@@ -94,8 +94,9 @@ class MainActivity : FlutterActivity() {
         val hasCarrierPrivileges = runCatching {
             telephony?.hasCarrierPrivileges() == true
         }.getOrDefault(false)
-        val canWriteApn = checkSelfPermission("android.permission.WRITE_APN_SETTINGS") ==
-            PackageManager.PERMISSION_GRANTED
+        val canWriteApn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            checkSelfPermission("android.permission.WRITE_APN_SETTINGS") ==
+                PackageManager.PERMISSION_GRANTED
         val simSettingsAvailable = Intent("android.settings.SIM_SETTINGS")
             .resolveActivity(packageManager) != null
         val apnSettingsAvailable = Intent(Settings.ACTION_APN_SETTINGS)
