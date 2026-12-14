@@ -92,3 +92,8 @@ These are user-mediated system-settings actions, not privileged radio or UICC wr
 `ActivationIntelligenceEngine` evaluates read-only Android evidence in this order: permission and SIM availability, SIM lock state, radio/service registration, then mobile-data connectivity. APN guidance is shown only after cellular registration is confirmed. Each finding carries explicit next actions; the UI routes permitted actions to Android settings or a fresh diagnostic run.
 
 `getPlatformCapabilities` reports Android release/API level, telephony and subscription-service availability, carrier privileges, APN-write authorization, and available settings entry points. It reports privileged radio/IMS/SIM-identity operations as unavailable to an ordinary app rather than attempting hidden APIs. Actual repair coverage varies by Android release, OEM firmware, SIM carrier privileges, and carrier provisioning.
+
+
+### Root and system-file access boundary
+
+The requestRootAccessStatus method is invoked only after the user presses the privilege-check button. It asks an existing su manager to authorize the harmless id identity check and separately reads Device Owner status. It does not accept shell commands, arbitrary paths, or file contents from Flutter. It does not install root, change bootloader state, or modify system partitions. Future file operations must use an explicit allowlist, user confirmation, backups, integrity checks, and a rollback path.
