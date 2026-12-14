@@ -108,4 +108,4 @@ These are user-mediated system-settings actions, not privileged radio or UICC wr
 
 ### Root and system-file access boundary
 
-The requestRootAccessStatus method is invoked only after the user presses the privilege-check button. It asks an existing su manager to authorize the harmless id identity check and separately reads Device Owner status. It does not accept shell commands, arbitrary paths, or file contents from Flutter. It does not install root, change bootloader state, or modify system partitions. Future file operations must use an explicit allowlist, user confirmation, backups, integrity checks, and a rollback path.
+The standard application build does not invoke `su`, run shell commands, or require Root. Device Owner, carrier privileges, and APN-write authorization are reported only when Android grants them. Protected system files, radio configuration, IMS provisioning, and subscriber identity remain outside the ordinary-app permission model. Future OEM/carrier-authorized integrations must use documented APIs and explicit user consent.
