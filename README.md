@@ -31,7 +31,9 @@ Yemen Mobile states that customers can request VoLTE activation by sending `VoLT
 - Hardware identity screen reads handset manufacturer, brand, model, board, hardware name, Android version, SDK, and radio/baseband version exposed by Android.
 - Reads SIM presence/state and network service registration per active subscription where Android permits.
 - Shows registered operator name/code, voice/data network types, and roaming status for each active SIM.
-- Requests approximate location only when the user enables network diagnostics, because Android gates portions of service-state data behind this permission; the app does not request precise location or use location for tracking.
+- Includes a dedicated Android permission center that checks the actual grant state for READ_PHONE_STATE, optional approximate location, APN-write authorization, carrier privileges, and Device Owner status.
+- Requests READ_PHONE_STATE separately from optional approximate location; denying the optional location permission does not block the core SIM diagnostics.
+- Uses only permissions tied to implemented features. It does not request broad file access, contacts, microphone, or unrelated privileges. Root and bootloader unlocking are not required.
 - Reports carrier privileges and UICC visibility where available.
 - Displays the published Yemen Mobile APN profile and VoLTE activation instructions.
 - ICCID Mode accepts a seven-digit IMSI prefix, but does not alter subscriber identity or claim activation when the interposer protocol is unavailable.
@@ -76,6 +78,8 @@ The app includes an evidence-based activation assistant that evaluates SIM readi
 Android platform capability reporting is version-aware and reports telephony/subscription availability, settings entry points, carrier privileges, and whether the app has APN-write authorization. The app does not attempt hidden API or root workarounds.
 
 
-## Optional privileged-device capability check
+## Permission model
 
-The hardware page can request a user-approved, read-only Root identity check through an already-installed root manager and detect Android Device Owner status. Toolkit Moto cannot grant itself root, unlock the bootloader, or turn an ordinary app into a system app. A successful check only proves that the root manager authorized the identity probe; system-file editing must be implemented as a separate, explicit, backed-up operation for a known target file.
+Toolkit Moto is designed to operate without Root on ordinary Android devices. It requests runtime permissions separately and only when their related feature is used. READ_PHONE_STATE is the core SIM-diagnostics permission; approximate location is optional and is requested separately for additional network diagnostics where the Android release requires it. APN write access and carrier privileges are reported as system/carrier grants, not treated as runtime permissions that the app can award itself.
+
+Device Owner is reported only when Android has actually provisioned the app in that management role. The app does not silently enable Accessibility, request broad storage access, or claim that Shizuku/shell access is Root. Protected radio, IMS, UICC, and system-file operations remain unavailable unless the OS, OEM, or carrier explicitly authorizes them.
