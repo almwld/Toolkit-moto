@@ -668,6 +668,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
                                 ? 'الشريحة مقروءة لكن الهاتف غير مسجل على الشبكة. تحقق من التغطية وحالة الخط، ثم افتح اختيار مشغل الشبكة وأعد الاختيار التلقائي.'
                                 : 'ابدأ بفحص الشريحة ثم حالة تسجيل الشبكة. إذا كانت الشريحة جاهزة لكن لا توجد خدمة، افحص التغطية وحالة الخط وإعدادات المشغّل.';
     return ListView(
+      key: const ValueKey('repair-page-list'),
       padding: const EdgeInsets.all(18),
       children: [
         Text('مركز إصلاح ظهور الشريحة',
