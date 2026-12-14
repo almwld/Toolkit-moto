@@ -202,10 +202,8 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   Map<String, dynamic> _deviceIdentity = const {};
   Map<String, dynamic> _platformCapabilities = const {};
-  Map<String, dynamic> _privilegeStatus = const {};
   Map<String, dynamic> _permissionInventory = const {};
   bool _permissionInventoryBusy = false;
-  bool _privilegeCheckBusy = false;
   bool _deviceIdentityBusy = false;
   bool _busy = false;
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
@@ -297,36 +295,6 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
       });
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _requestPrivilegeCheck() async {
-    if (_privilegeCheckBusy) return;
-    setState(() => _privilegeCheckBusy = true);
-    try {
-      final result = await _channel.invokeMapMethod<String, dynamic>(
-        'requestRootAccessStatus',
-      );
-      if (!mounted) return;
-      setState(() {
-        _privilegeStatus = result ?? const {};
-        final status = _privilegeStatus['rootStatus'];
-        _operation = status == 'granted'
-            ? 'تم التحقق من موافقة Root الحالية.'
-            : status == 'denied'
-                ? 'مدير Root رفض الإذن أو لم يمنحه.'
-                : status == 'root_manager_not_found'
-                    ? 'لم يتم العثور على مدير Root؛ التطبيق لا يستطيع إنشاء Root بنفسه.'
-                    : 'لم تتوفر صلاحية Root؛ راجع حالة الجهاز.';
-      });
-    } on PlatformException catch (error) {
-      if (!mounted) return;
-      setState(() => _operation = 'تعذر التحقق من Root: ${error.message ?? error.code}');
-    } on MissingPluginException {
-      if (!mounted) return;
-      setState(() => _operation = 'نسخة Android الأصلية لا تحتوي على فاحص Root بعد.');
-    } finally {
-      if (mounted) setState(() => _privilegeCheckBusy = false);
     }
   }
 
