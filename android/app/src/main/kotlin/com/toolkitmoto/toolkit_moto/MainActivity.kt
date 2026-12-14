@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 import android.os.Build
 import android.telephony.ServiceState
 import android.telephony.SubscriptionManager
@@ -43,6 +44,7 @@ class MainActivity : FlutterActivity() {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
                     "getDeviceIdentity" -> result.success(readDeviceIdentity())
                     "getPlatformCapabilities" -> result.success(readPlatformCapabilities())
+                    "requestRootAccessStatus" -> result.success(requestRootAccessStatus())
                     "getSubscriberId" -> result.success(readSubscriberId())
                     "getInterposerAdapterCatalog" -> result.success(interposerAdapterCatalog())
                     "configureIccidMode" -> configureIccidMode(
@@ -82,6 +84,43 @@ class MainActivity : FlutterActivity() {
             "radioVersion" to runCatching { Build.getRadioVersion().orEmpty() }.getOrDefault("").ifBlank { "غير متاح" },
             "androidVersion" to Build.VERSION.RELEASE.orEmpty().ifBlank { "غير متاح" },
             "sdk" to Build.VERSION.SDK_INT.toString()
+        )
+    }
+
+    /**
+     * Ask the installed root manager to authorize a harmless identity check.
+     * This does not grant root by itself and executes no caller-supplied command.
+     */
+    private fun requestRootAccessStatus(): Map<String, Any?> {
+        val isDeviceOwner = runCatching {
+            val dpm = getSystemService(DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+            dpm.isDeviceOwnerApp(packageName)
+        }.getOrDefault(false)
+
+        val rootCheck = runCatching {
+            val process = ProcessBuilder("su", "-c", "id")
+                .redirectErrorStream(true)
+                .start()
+            val completed = process.waitFor(3, TimeUnit.SECONDS)
+            if (!completed) {
+                process.destroyForcibly()
+                "timeout"
+            } else {
+                val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+                if (process.exitValue() == 0 && output.contains("uid=0")) "granted"
+                else if (output.isNotBlank()) "denied"
+                else "not_granted"
+            }
+        }.getOrElse { error ->
+            if (error is java.io.IOException) "root_manager_not_found" else "check_failed"
+        }
+
+        return mapOf(
+            "rootStatus" to rootCheck,
+            "isDeviceOwner" to isDeviceOwner,
+            "rootWasRequestedByUser" to true,
+            "systemFileEditingAvailable" to (rootCheck == "granted"),
+            "note" to "This check only verifies an existing user-authorized root grant; it does not unlock or root the device."
         )
     }
 
