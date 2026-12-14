@@ -811,9 +811,12 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
               ? 'خارج الخدمة / غير مسجل'
               : network.serviceStateLabel ?? 'غير معروف';
       final simState = report.sim.simStateLabel ?? _diagnostics.simState;
-      final simPresent = simState != 'SIM_STATE_ABSENT' &&
-          simState != 'SIM_STATE_UNKNOWN' &&
-          report.sim.availability != ProbeAvailability.unavailable;
+      final bool? simPresent = report.sim.availability == ProbeAvailability.unavailable ||
+              simState == 'SIM_STATE_UNKNOWN'
+          ? null
+          : simState == 'SIM_STATE_ABSENT'
+              ? false
+              : true;
       final assessment = const ActivationIntelligenceEngine().assess(
         diagnosticsAvailable: report.sim.availability == ProbeAvailability.available ||
             report.sim.availability == ProbeAvailability.partiallyAvailable,
