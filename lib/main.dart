@@ -655,6 +655,14 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
               slot['present'] == true ? Colors.greenAccent : Colors.orangeAccent,
             )),
         _statusTile(Icons.cell_tower, 'حالة تسجيل الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        FilledButton.icon(
+          onPressed: _activationBusy ? null : _runSafeRecovery,
+          icon: _activationBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.auto_fix_high),
+          label: Text(_activationBusy ? 'جارٍ تنفيذ الإصلاح الآمن...' : 'بدء الإصلاح الذاتي الآمن'),
+        ),
+        const SizedBox(height: 8),
         ..._diagnostics.subscriptions.map((sub) => Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -798,7 +806,10 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   Future<void> _runActivationAssistant() async {
     if (_activationBusy) return;
-    setState(() => _activationBusy = true);
+    setState(() {
+      _activationBusy = true;
+      _activationAssessment = null;
+    });
     try {
       await _refreshDiagnostics();
       final report = await AndroidMethodChannelDiagnosticsPort()
@@ -842,6 +853,54 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     } finally {
       if (mounted) setState(() => _activationBusy = false);
     }
+  }
+
+  /// Runs only safe, user-mediated recovery steps. Android settings remain
+  /// under the user's control; carrier/system provisioning is never automated.
+  Future<void> _runSafeRecovery() async {
+    if (_activationBusy) return;
+
+    if (!_diagnostics.permissionGranted) {
+      await _requestPermission();
+      if (!mounted || !_diagnostics.permissionGranted) return;
+    }
+
+    await _runActivationAssistant();
+    if (!mounted) return;
+
+    final findings = _activationAssessment?.findings ?? const <ActivationFinding>[];
+    RepairAction? nextAction;
+    for (final finding in findings) {
+      if (finding.severity != ActivationSeverity.warning &&
+          finding.severity != ActivationSeverity.critical) {
+        continue;
+      }
+      for (final action in finding.actions) {
+        if (action == RepairAction.inspectSimSettings ||
+            action == RepairAction.inspectNetworkSettings ||
+            action == RepairAction.inspectApnSettings) {
+          nextAction = action;
+          break;
+        }
+      }
+      if (nextAction != null) break;
+    }
+
+    if (nextAction == null) {
+      if (findings.any((finding) => finding.code == 'SIM_LOCKED')) {
+        setState(() => _operation =
+            'توقّف الإصلاح الآلي: الشريحة تطلب PIN/PUK أو مقفلة. راجع المشغّل ولا تخمّن الرموز.');
+      } else if (findings.any((finding) => finding.code == 'SIM_NOT_DETECTED')) {
+        setState(() => _operation =
+            'لا يمكن إصلاح عدم اكتشاف البطاقة برمجياً. أعد تركيب SIM وافحص الدرج ثم أعد التشخيص.');
+      } else {
+        setState(() => _operation =
+            _activationAssessment?.headline ?? 'لم يحدد التشخيص إجراءً آمناً إضافياً.');
+      }
+      return;
+    }
+
+    await _runRepairAction(nextAction);
   }
 
   Future<void> _runRepairAction(RepairAction action) async {
