@@ -1055,11 +1055,6 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           _statusTile(Icons.location_on_outlined, 'الموقع التقريبي لتوسيع تشخيص الشبكة',
               _permissionInventory['coarseLocationGranted'] == true ? 'ممنوح' : 'غير ممنوح — اختياري',
               _permissionInventory['coarseLocationGranted'] == true ? Colors.greenAccent : Colors.blueGrey),
-          _statusTile(Icons.notifications_none, 'الإشعارات',
-              _permissionInventory['notificationsApplicable'] == true
-                  ? (_permissionInventory['notificationsGranted'] == true ? 'ممنوحة' : 'غير ممنوحة')
-                  : 'لا يتطلب إذناً وقت التشغيل في هذا الإصدار',
-              _permissionInventory['notificationsGranted'] == true ? Colors.greenAccent : Colors.blueGrey),
           _statusTile(Icons.settings_ethernet, 'تعديل APN',
               _permissionInventory['apnWriteGranted'] == true ? 'مصرّح من النظام' : 'محجوب — يستخدم التطبيق شاشة إعدادات Android',
               _permissionInventory['apnWriteGranted'] == true ? Colors.greenAccent : Colors.orangeAccent),
