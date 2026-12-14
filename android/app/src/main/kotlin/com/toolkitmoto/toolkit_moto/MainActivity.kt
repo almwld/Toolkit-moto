@@ -56,7 +56,7 @@ class MainActivity : FlutterActivity() {
                     )
                     "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
                     "requestNetworkDiagnosticsPermission" -> requestNetworkDiagnosticsPermission(result)
-                    "openAppDetailsSettings" -> openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, result)
+                    "openAppDetailsSettings" -> openAppDetailsSettings(result)
                     "openSimSettings", "openDualSimSettings" -> openSettingsWithFallback(
                         listOf("android.settings.SIM_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS),
                         result
@@ -284,6 +284,18 @@ class MainActivity : FlutterActivity() {
 
     private fun openSettings(action: String, result: MethodChannel.Result) {
         openSettingsWithFallback(listOf(action), result)
+    }
+
+    private fun openAppDetailsSettings(result: MethodChannel.Result) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts("package", packageName, null)
+        }
+        try {
+            startActivity(intent)
+            result.success(true)
+        } catch (error: Exception) {
+            result.error("SETTINGS_OPEN_FAILED", error.localizedMessage ?: "تعذر فتح إعدادات التطبيق.", null)
+        }
     }
 
     private fun hasPhoneStatePermission(): Boolean =
