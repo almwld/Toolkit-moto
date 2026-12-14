@@ -27,6 +27,20 @@ void main() {
             'simSlots': <Map<String, dynamic>>[],
             'subscriptions': <Map<String, dynamic>>[],
           };
+        case 'getPermissionInventory':
+          return <String, dynamic>{
+            'phoneStateGranted': true,
+            'coarseLocationGranted': false,
+            'apnWriteGranted': false,
+            'carrierPrivileges': false,
+            'deviceOwner': false,
+            'hasTelephony': true,
+            'rootRequired': false,
+          };
+        case 'requestNetworkDiagnosticsPermission':
+          return true;
+        case 'openAppDetailsSettings':
+          return true;
         case 'getDeviceIdentity':
           return <String, dynamic>{
             'manufacturer': 'Motorola',
@@ -85,7 +99,14 @@ void main() {
       'فتح اختيار مشغل الشبكة',
     ]) {
       final action = find.text(label);
-      await tester.scrollUntilVisible(action, 240);
+      await tester.scrollUntilVisible(
+        action,
+        240,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('repair-page-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
       expect(action, findsOneWidget);
     }
   });
