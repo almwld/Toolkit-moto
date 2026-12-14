@@ -10,6 +10,18 @@ The native `getDeviceIdentity` method returns only Android-exposed handset field
 
 The Hardware screen lists SIM/UICC/eUICC, network registration, operator, APN, network-mode/VoLTE, STK, and adapter Configure categories with their access boundaries. The user-reported marking `ZL8322XBG3` is shown as unverified. Manufacturer and full commercial product model are explicitly shown as unknown rather than fabricated. Identifying that accessory requires a vendor-provided ID/SDK, an exposed USB/Bluetooth identity, or verified physical/product documentation.
 
+## Official Android permission model
+
+The Permission Center uses the native MethodChannel methods `getPermissionInventory`, `requestPhoneStatePermission`, and `requestNetworkDiagnosticsPermission`.
+
+- `READ_PHONE_STATE` is requested on its own as the core SIM diagnostics permission.
+- `ACCESS_COARSE_LOCATION` is optional and requested separately. Denying it does not make the core phone-state permission appear denied.
+- APN write access and carrier privileges are inspected as system/carrier grants; declaring a manifest permission does not grant them.
+- Device Owner is displayed only when Android reports that the app is already provisioned as device owner.
+- Root and bootloader unlocking are not required for the standard feature set. No arbitrary shell or hidden-API fallback is used.
+
+Only permissions tied to an implemented feature should be requested. Broad storage, contacts, microphone, notification, and Accessibility permissions are not requested without a concrete feature and user-facing explanation.
+
 ## Android telephony bridge
 
 Flutter communicates with the Android host over the MethodChannel:
@@ -85,3 +97,15 @@ GitHub Actions generates the standard Flutter Android host during CI, restores t
 The Flutter app exposes a guided recovery section with per-logical-slot card presence/state, safe troubleshooting advice for absent cards, card I/O errors, PIN/PUK prompts, network lock, and out-of-service states. Native MethodChannel actions expose three independent controls: Dual SIM Settings first tries the Android SIM settings action and falls back to wireless settings; IMS Settings tries the SIM preferences page (where Motorola may expose VoLTE/4G Calling) and falls back to wireless settings; APN Settings passes the selected active subscription ID and, on Android 11+, its SIM slot index. Android may ignore subscription extras on some OEM builds, so the APN screen's exact SIM targeting must be verified on-device. Diagnostics refresh automatically when the app resumes from Settings.
 
 These are user-mediated system-settings actions, not privileged radio or UICC writes. Direct network-selection changes, APN writes, IMS provisioning, SIM unlock, and secure-element commands remain unavailable to an ordinary app unless the OS grants the required privileged/carrier permissions. Physical card/reader faults and carrier-side suspension require service intervention.
+
+
+## Activation intelligence and Android platform capabilities
+
+`ActivationIntelligenceEngine` evaluates read-only Android evidence in this order: permission and SIM availability, SIM lock state, radio/service registration, then mobile-data connectivity. APN guidance is shown only after cellular registration is confirmed. Each finding carries explicit next actions; the UI routes permitted actions to Android settings or a fresh diagnostic run.
+
+`getPlatformCapabilities` reports Android release/API level, telephony and subscription-service availability, carrier privileges, APN-write authorization, and available settings entry points. It reports privileged radio/IMS/SIM-identity operations as unavailable to an ordinary app rather than attempting hidden APIs. Actual repair coverage varies by Android release, OEM firmware, SIM carrier privileges, and carrier provisioning.
+
+
+### Root and system-file access boundary
+
+The standard application build does not invoke `su`, run shell commands, or require Root. Device Owner, carrier privileges, and APN-write authorization are reported only when Android grants them. Protected system files, radio configuration, IMS provisioning, and subscriber identity remain outside the ordinary-app permission model. Future OEM/carrier-authorized integrations must use documented APIs and explicit user consent.

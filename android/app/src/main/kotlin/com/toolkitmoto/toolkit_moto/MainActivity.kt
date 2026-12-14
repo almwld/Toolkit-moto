@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.toolkitmoto/telephony"
     private val diagnosticsChannelName = "com.almwld.toolkit_moto/diagnostics"
     private val requestCodePhoneState = 7301
+    private val requestCodeNetworkLocation = 7302
     private var permissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -42,6 +43,8 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getSimDiagnostics" -> result.success(readDiagnostics())
                     "getDeviceIdentity" -> result.success(readDeviceIdentity())
+                    "getPlatformCapabilities" -> result.success(readPlatformCapabilities())
+                    "getPermissionInventory" -> result.success(readPermissionInventory())
                     "getSubscriberId" -> result.success(readSubscriberId())
                     "getInterposerAdapterCatalog" -> result.success(interposerAdapterCatalog())
                     "configureIccidMode" -> configureIccidMode(
@@ -50,6 +53,8 @@ class MainActivity : FlutterActivity() {
                         result
                     )
                     "requestPhoneStatePermission" -> requestPhoneStatePermission(result)
+                    "requestNetworkDiagnosticsPermission" -> requestNetworkDiagnosticsPermission(result)
+                    "openAppDetailsSettings" -> openAppDetailsSettings(result)
                     "openSimSettings", "openDualSimSettings" -> openSettingsWithFallback(
                         listOf("android.settings.SIM_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS),
                         result
@@ -81,6 +86,63 @@ class MainActivity : FlutterActivity() {
             "radioVersion" to runCatching { Build.getRadioVersion().orEmpty() }.getOrDefault("").ifBlank { "غير متاح" },
             "androidVersion" to Build.VERSION.RELEASE.orEmpty().ifBlank { "غير متاح" },
             "sdk" to Build.VERSION.SDK_INT.toString()
+        )
+    }
+
+    /**
+     * Reports the capabilities available to an ordinary installed app on this
+     * Android build. A false value is not worked around with hidden APIs.
+     */
+    private fun readPermissionInventory(): Map<String, Any?> {
+        val telephony = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+        val isDeviceOwner = runCatching {
+            (getSystemService(DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager)
+                .isDeviceOwnerApp(packageName)
+        }.getOrDefault(false)
+        return mapOf(
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "phoneStateGranted" to hasPhoneStatePermission(),
+            "coarseLocationGranted" to hasNetworkDiagnosticsPermission(),
+            "fineLocationGranted" to (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED),
+            "apnWriteGranted" to (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.WRITE_APN_SETTINGS") == PackageManager.PERMISSION_GRANTED),
+            "carrierPrivileges" to runCatching { telephony?.hasCarrierPrivileges() == true }.getOrDefault(false),
+            "deviceOwner" to isDeviceOwner,
+            "hasTelephony" to packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
+            "rootRequired" to false,
+        )
+    }
+
+    private fun readPlatformCapabilities(): Map<String, Any?> {
+        val telephony = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+        val hasCarrierPrivileges = runCatching {
+            telephony?.hasCarrierPrivileges() == true
+        }.getOrDefault(false)
+        val canWriteApn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            checkSelfPermission("android.permission.WRITE_APN_SETTINGS") ==
+                PackageManager.PERMISSION_GRANTED
+        val simSettingsAvailable = Intent("android.settings.SIM_SETTINGS")
+            .resolveActivity(packageManager) != null
+        val apnSettingsAvailable = Intent(Settings.ACTION_APN_SETTINGS)
+            .resolveActivity(packageManager) != null
+        val networkSettingsAvailable = Intent(Settings.ACTION_WIRELESS_SETTINGS)
+            .resolveActivity(packageManager) != null
+
+        return mapOf(
+            "manufacturer" to Build.MANUFACTURER,
+            "model" to Build.MODEL,
+            "androidRelease" to Build.VERSION.RELEASE,
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "hasTelephonyFeature" to packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
+            "hasSubscriptionService" to (getSystemService(TELEPHONY_SUBSCRIPTION_SERVICE) != null),
+            "hasCarrierPrivileges" to hasCarrierPrivileges,
+            "canWriteApnSettings" to canWriteApn,
+            "canModifyRadioConfiguration" to false,
+            "canWriteSubscriberIdentity" to false,
+            "canAccessVendorImsPrivilegedApi" to false,
+            "simSettingsActivityAvailable" to simSettingsAvailable,
+            "apnSettingsActivityAvailable" to apnSettingsAvailable,
+            "wirelessSettingsActivityAvailable" to networkSettingsAvailable,
+            "privilegedActionsRequireSystemOrCarrierAuthorization" to true
         )
     }
 
@@ -179,6 +241,18 @@ class MainActivity : FlutterActivity() {
         openSettingsWithFallback(listOf(action), result)
     }
 
+    private fun openAppDetailsSettings(result: MethodChannel.Result) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts("package", packageName, null)
+        }
+        try {
+            startActivity(intent)
+            result.success(true)
+        } catch (error: Exception) {
+            result.error("SETTINGS_OPEN_FAILED", error.localizedMessage ?: "تعذر فتح إعدادات التطبيق.", null)
+        }
+    }
+
     private fun hasPhoneStatePermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
             checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
@@ -188,7 +262,7 @@ class MainActivity : FlutterActivity() {
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private fun requestPhoneStatePermission(result: MethodChannel.Result) {
-        if (hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()) {
+        if (hasPhoneStatePermission()) {
             result.success(true)
             return
         }
@@ -197,13 +271,24 @@ class MainActivity : FlutterActivity() {
             return
         }
         permissionResult = result
-        val permissions = mutableListOf(Manifest.permission.READ_PHONE_STATE)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-            !hasNetworkDiagnosticsPermission()
-        ) {
-            permissions.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), requestCodePhoneState)
+    }
+
+    private fun requestNetworkDiagnosticsPermission(result: MethodChannel.Result) {
+        if (hasNetworkDiagnosticsPermission()) {
+            result.success(true)
+            return
         }
-        requestPermissions(permissions.toTypedArray(), requestCodePhoneState)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            result.success(true)
+            return
+        }
+        if (permissionResult != null) {
+            result.error("REQUEST_IN_PROGRESS", "A permission request is already active.", null)
+            return
+        }
+        permissionResult = result
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), requestCodeNetworkLocation)
     }
 
     override fun onRequestPermissionsResult(
@@ -212,11 +297,12 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == requestCodePhoneState) {
-            val granted = hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()
-            permissionResult?.success(granted)
-            permissionResult = null
+        when (requestCode) {
+            requestCodePhoneState -> permissionResult?.success(hasPhoneStatePermission())
+            requestCodeNetworkLocation -> permissionResult?.success(hasNetworkDiagnosticsPermission())
+            else -> return
         }
+        permissionResult = null
     }
 
     private fun readSubscriberId(): String? {
@@ -243,7 +329,7 @@ class MainActivity : FlutterActivity() {
 
         val simState = runCatching { telephony.simState }.getOrDefault(TelephonyManager.SIM_STATE_UNKNOWN)
         val simPresent = runCatching { telephony.hasIccCard() }.getOrDefault(false)
-        val permissionGranted = hasPhoneStatePermission() && hasNetworkDiagnosticsPermission()
+        val permissionGranted = hasPhoneStatePermission()
 
         var serviceStateLabel = "يتطلب إذن قراءة حالة الهاتف"
         var dataNetworkTypeLabel = "غير متاح"

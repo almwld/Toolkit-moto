@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'diagnostics/android_diagnostics_port.dart';
+import 'activation/activation_intelligence_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const ToolkitMotoApp());
@@ -200,11 +201,16 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   }
 
   Map<String, dynamic> _deviceIdentity = const {};
+  Map<String, dynamic> _platformCapabilities = const {};
+  Map<String, dynamic> _permissionInventory = const {};
+  bool _permissionInventoryBusy = false;
   bool _deviceIdentityBusy = false;
   bool _busy = false;
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
   DiagnosticReport? _fullDiagnosticReport;
   bool _fullDiagnosticBusy = false;
+  ActivationAssessment? _activationAssessment;
+  bool _activationBusy = false;
 
   @override
   void initState() {
@@ -213,6 +219,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshDiagnostics();
       _refreshDeviceIdentity();
+      _refreshPermissionInventory();
     });
   }
 
@@ -227,6 +234,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshDiagnostics();
+      _refreshPermissionInventory();
     }
   }
 
@@ -295,16 +303,44 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     setState(() => _deviceIdentityBusy = true);
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>('getDeviceIdentity');
+      final capabilities = await _channel.invokeMapMethod<String, dynamic>('getPlatformCapabilities');
       if (!mounted) return;
-      setState(() => _deviceIdentity = result ?? const {});
+      setState(() {
+        _deviceIdentity = result ?? const {};
+        _platformCapabilities = capabilities ?? const {};
+      });
     } on PlatformException {
       if (!mounted) return;
-      setState(() => _deviceIdentity = const {});
+      setState(() {
+        _deviceIdentity = const {};
+        _platformCapabilities = const {};
+      });
     } on MissingPluginException {
       if (!mounted) return;
-      setState(() => _deviceIdentity = const {});
+      setState(() {
+        _deviceIdentity = const {};
+        _platformCapabilities = const {};
+      });
     } finally {
       if (mounted) setState(() => _deviceIdentityBusy = false);
+    }
+  }
+
+  Future<void> _refreshPermissionInventory() async {
+    if (_permissionInventoryBusy) return;
+    setState(() => _permissionInventoryBusy = true);
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>('getPermissionInventory');
+      if (!mounted) return;
+      setState(() => _permissionInventory = result ?? const {});
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر قراءة الصلاحيات: ${error.message ?? error.code}');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _operation = 'فاحص الصلاحيات غير موجود في هذا البناء.');
+    } finally {
+      if (mounted) setState(() => _permissionInventoryBusy = false);
     }
   }
 
@@ -312,10 +348,11 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     try {
       final granted = await _channel.invokeMethod<bool>('requestPhoneStatePermission') ?? false;
       if (!mounted) return;
+      await _refreshPermissionInventory();
       if (granted) {
         await _refreshDiagnostics();
       } else {
-        setState(() => _operation = 'لم يتم منح إذن حالة الهاتف');
+        setState(() => _operation = 'لم يتم منح إذن قراءة حالة الهاتف.');
       }
     } on PlatformException catch (error) {
       if (!mounted) return;
@@ -323,6 +360,24 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     } on MissingPluginException {
       if (!mounted) return;
       setState(() => _operation = 'طبقة Android الأصلية غير مدمجة بعد');
+    }
+  }
+
+  Future<void> _requestNetworkDiagnosticsPermission() async {
+    try {
+      final granted = await _channel.invokeMethod<bool>('requestNetworkDiagnosticsPermission') ?? false;
+      if (!mounted) return;
+      await _refreshPermissionInventory();
+      setState(() => _operation = granted
+          ? 'تم منح إذن الموقع التقريبي الاختياري لتوسيع تشخيص الشبكة.'
+          : 'لم يتم منح إذن الموقع التقريبي؛ ستظل وظائف التشخيص الأساسية متاحة.');
+      await _refreshDiagnostics();
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = error.message ?? 'تعذر طلب إذن تشخيص الشبكة.');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _operation = 'طلب الإذن الاختياري غير متاح في هذا البناء.');
     }
   }
 
@@ -383,7 +438,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage(), _imsiPage(), _hardwarePage()];
+    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage(), _imsiPage(), _hardwarePage(), _permissionsPage()];
     return Scaffold(
       appBar: AppBar(
         leading: const Padding(
@@ -410,6 +465,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'إصلاح الشريحة'),
           NavigationDestination(icon: Icon(Icons.fingerprint), label: 'IMSI'),
           NavigationDestination(icon: Icon(Icons.memory), label: 'القطعة'),
+          NavigationDestination(icon: Icon(Icons.admin_panel_settings_outlined), label: 'الصلاحيات'),
         ],
       ),
     );
@@ -580,6 +636,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
                                 ? 'الشريحة مقروءة لكن الهاتف غير مسجل على الشبكة. تحقق من التغطية وحالة الخط، ثم افتح اختيار مشغل الشبكة وأعد الاختيار التلقائي.'
                                 : 'ابدأ بفحص الشريحة ثم حالة تسجيل الشبكة. إذا كانت الشريحة جاهزة لكن لا توجد خدمة، افحص التغطية وحالة الخط وإعدادات المشغّل.';
     return ListView(
+      key: const ValueKey('repair-page-list'),
       padding: const EdgeInsets.all(18),
       children: [
         Text('مركز إصلاح ظهور الشريحة',
@@ -598,6 +655,14 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
               slot['present'] == true ? Colors.greenAccent : Colors.orangeAccent,
             )),
         _statusTile(Icons.cell_tower, 'حالة تسجيل الشبكة', _diagnostics.serviceState, Colors.lightBlueAccent),
+        FilledButton.icon(
+          onPressed: _activationBusy ? null : _runSafeRecovery,
+          icon: _activationBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.auto_fix_high),
+          label: Text(_activationBusy ? 'جارٍ تنفيذ الإصلاح الآمن...' : 'بدء الإصلاح الذاتي الآمن'),
+        ),
+        const SizedBox(height: 8),
         ..._diagnostics.subscriptions.map((sub) => Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -691,7 +756,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           OutlinedButton.icon(
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
-            label: const Text('منح أذونات قراءة حالة الشريحة والشبكة'),
+            label: const Text('منح إذن قراءة حالة الهاتف'),
           ),
         ],
         const SizedBox(height: 12),
@@ -738,6 +803,158 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
       if (mounted) setState(() => _fullDiagnosticBusy = false);
     }
   }
+
+  Future<void> _runActivationAssistant() async {
+    if (_activationBusy) return;
+    setState(() {
+      _activationBusy = true;
+      _activationAssessment = null;
+    });
+    try {
+      await _refreshDiagnostics();
+      final report = await AndroidMethodChannelDiagnosticsPort()
+          .runFullDiagnostics(preferredSlotIndex: _diagnostics.slot ?? 0);
+      if (!mounted) return;
+      final network = report.network;
+      final serviceLabel = network.isRegisteredOnNetwork == true
+          ? 'مسجل على الشبكة'
+          : network.isRegisteredOnNetwork == false
+              ? 'خارج الخدمة / غير مسجل'
+              : network.serviceStateLabel ?? 'غير معروف';
+      final simState = report.sim.simStateLabel ?? _diagnostics.simState;
+      final bool? simPresent = report.sim.availability == ProbeAvailability.unavailable ||
+              simState == 'SIM_STATE_UNKNOWN'
+          ? null
+          : simState == 'SIM_STATE_ABSENT'
+              ? false
+              : true;
+      final assessment = const ActivationIntelligenceEngine().assess(
+        diagnosticsAvailable: report.sim.availability == ProbeAvailability.available ||
+            report.sim.availability == ProbeAvailability.partiallyAvailable,
+        phonePermissionGranted: _diagnostics.permissionGranted,
+        simPresent: simPresent,
+        simState: simState,
+        serviceState: serviceLabel,
+        dataNetworkType: network.networkTypeLabel ?? _diagnostics.dataNetworkType,
+        dataState: network.dataStateLabel ?? 'UNKNOWN',
+        carrier: network.operatorName ?? _diagnostics.carrier,
+        hasActiveSubscription: report.sim.subscriptionId != null,
+      );
+      setState(() {
+        _activationAssessment = assessment;
+        _operation = assessment.headline;
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر تشغيل محرك التفعيل: ${error.message ?? error.code}');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر تحليل حالة التفعيل: $error');
+    } finally {
+      if (mounted) setState(() => _activationBusy = false);
+    }
+  }
+
+  /// Runs only safe, user-mediated recovery steps. Android settings remain
+  /// under the user's control; carrier/system provisioning is never automated.
+  Future<void> _runSafeRecovery() async {
+    if (_activationBusy) return;
+
+    if (!_diagnostics.permissionGranted) {
+      await _requestPermission();
+      if (!mounted || !_diagnostics.permissionGranted) return;
+    }
+
+    await _runActivationAssistant();
+    if (!mounted) return;
+
+    final findings = _activationAssessment?.findings ?? const <ActivationFinding>[];
+    RepairAction? nextAction;
+    for (final finding in findings) {
+      if (finding.severity != ActivationSeverity.warning &&
+          finding.severity != ActivationSeverity.critical) {
+        continue;
+      }
+      for (final action in finding.actions) {
+        if (action == RepairAction.inspectSimSettings ||
+            action == RepairAction.inspectNetworkSettings ||
+            action == RepairAction.inspectApnSettings) {
+          nextAction = action;
+          break;
+        }
+      }
+      if (nextAction != null) break;
+    }
+
+    if (nextAction == null) {
+      if (findings.any((finding) => finding.code == 'SIM_LOCKED')) {
+        setState(() => _operation =
+            'توقّف الإصلاح الآلي: الشريحة تطلب PIN/PUK أو مقفلة. راجع المشغّل ولا تخمّن الرموز.');
+      } else if (findings.any((finding) => finding.code == 'SIM_NOT_DETECTED')) {
+        setState(() => _operation =
+            'لا يمكن إصلاح عدم اكتشاف البطاقة برمجياً. أعد تركيب SIM وافحص الدرج ثم أعد التشخيص.');
+      } else {
+        setState(() => _operation =
+            _activationAssessment?.headline ?? 'لم يحدد التشخيص إجراءً آمناً إضافياً.');
+      }
+      return;
+    }
+
+    await _runRepairAction(nextAction);
+  }
+
+  Future<void> _runRepairAction(RepairAction action) async {
+    switch (action) {
+      case RepairAction.grantPhonePermission:
+        await _requestPermission();
+        break;
+      case RepairAction.inspectSimSettings:
+        await _openSystemSettings('openDualSimSettings');
+        break;
+      case RepairAction.inspectNetworkSettings:
+        await _openSystemSettings('openNetworkSettings');
+        break;
+      case RepairAction.inspectApnSettings:
+        final subscriptionId = _effectiveSelectedSubscriptionId;
+        if (subscriptionId == null) {
+          setState(() => _operation = 'لا توجد شريحة نشطة لتحديد APN.');
+        } else {
+          await _openSystemSettings(
+            'openApnSettings',
+            arguments: {'subscriptionId': subscriptionId},
+          );
+        }
+        break;
+      case RepairAction.retryDiagnostics:
+        await _runActivationAssistant();
+        break;
+      case RepairAction.contactCarrier:
+        setState(() => _operation =
+            'تواصل مع المشغّل للتحقق من حالة الخط والتغطية والتسجيل وملف الشبكة.');
+        break;
+      case RepairAction.serviceCenter:
+        setState(() => _operation =
+            'هذه الحالة قد تتطلب فحص Firmware/Baseband لدى مركز صيانة معتمد؛ لم يتم تعديل المودم.');
+        break;
+    }
+  }
+
+  String _repairActionLabel(RepairAction action) => switch (action) {
+        RepairAction.grantPhonePermission => 'منح إذن التشخيص',
+        RepairAction.inspectSimSettings => 'فتح إعدادات SIM',
+        RepairAction.inspectNetworkSettings => 'فتح إعدادات الشبكة',
+        RepairAction.inspectApnSettings => 'فتح إعدادات APN',
+        RepairAction.retryDiagnostics => 'إعادة الفحص',
+        RepairAction.contactCarrier => 'التحقق لدى المشغّل',
+        RepairAction.serviceCenter => 'فحص لدى مركز صيانة',
+      };
+
+  Color _severityColor(ActivationSeverity severity) => switch (severity) {
+        ActivationSeverity.success => Colors.greenAccent,
+        ActivationSeverity.info => Colors.lightBlueAccent,
+        ActivationSeverity.warning => Colors.orangeAccent,
+        ActivationSeverity.critical => Colors.redAccent,
+      };
 
   Future<void> _checkImsiPrefix() async {
     final prefix = _imsiPrefixController.text.trim();
@@ -856,6 +1073,70 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
         ],
       );
 
+  Widget _permissionsPage() => ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text('إدارة صلاحيات Android', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          const Text('يطلب Toolkit Moto الصلاحيات الرسمية عند الحاجة فقط. لا يحتاج التطبيق إلى Root أو فتح Bootloader، ورفض الإذن الاختياري لا يعطّل التشخيص الأساسي.'),
+          const SizedBox(height: 14),
+          _statusTile(Icons.phone_android, 'قراءة حالة الهاتف (READ_PHONE_STATE)',
+              _permissionInventory['phoneStateGranted'] == true ? 'ممنوح' : 'غير ممنوح',
+              _permissionInventory['phoneStateGranted'] == true ? Colors.greenAccent : Colors.orangeAccent),
+          _statusTile(Icons.location_on_outlined, 'الموقع التقريبي لتوسيع تشخيص الشبكة',
+              _permissionInventory['coarseLocationGranted'] == true ? 'ممنوح' : 'غير ممنوح — اختياري',
+              _permissionInventory['coarseLocationGranted'] == true ? Colors.greenAccent : Colors.blueGrey),
+          _statusTile(Icons.settings_ethernet, 'تعديل APN',
+              _permissionInventory['apnWriteGranted'] == true ? 'مصرّح من النظام' : 'محجوب — يستخدم التطبيق شاشة إعدادات Android',
+              _permissionInventory['apnWriteGranted'] == true ? Colors.greenAccent : Colors.orangeAccent),
+          _statusTile(Icons.sim_card, 'امتيازات المشغّل (Carrier Privileges)',
+              _permissionInventory['carrierPrivileges'] == true ? 'ممنوحة لهذه الشريحة' : 'غير ممنوحة',
+              _permissionInventory['carrierPrivileges'] == true ? Colors.greenAccent : Colors.blueGrey),
+          _statusTile(Icons.admin_panel_settings, 'Device Owner',
+              _permissionInventory['deviceOwner'] == true ? 'التطبيق مسؤول الجهاز' : 'غير مفعّل',
+              _permissionInventory['deviceOwner'] == true ? Colors.greenAccent : Colors.blueGrey),
+          _statusTile(Icons.memory, 'دعم الهاتف',
+              _permissionInventory['hasTelephony'] == true ? 'خدمات الهاتف متاحة' : 'لا توجد ميزة اتصال خلوي',
+              _permissionInventory['hasTelephony'] == true ? Colors.greenAccent : Colors.orangeAccent),
+          _statusTile(Icons.verified_user_outlined, 'Root',
+              'غير مطلوب — يعمل التطبيق بالواجهات الرسمية دون Root',
+              Colors.greenAccent),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _permissionInventory['phoneStateGranted'] == true ? null : _requestPermission,
+            icon: const Icon(Icons.security),
+            label: const Text('طلب إذن قراءة حالة الهاتف'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _permissionInventory['coarseLocationGranted'] == true
+                ? null
+                : _requestNetworkDiagnosticsPermission,
+            icon: const Icon(Icons.location_searching),
+            label: const Text('طلب إذن الموقع التقريبي الاختياري'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _channel.invokeMethod<bool>('openAppDetailsSettings'),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('فتح إعدادات صلاحيات التطبيق'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _permissionInventoryBusy ? null : _refreshPermissionInventory,
+            icon: const Icon(Icons.refresh),
+            label: Text(_permissionInventoryBusy ? 'جارٍ تحديث الصلاحيات...' : 'تحديث حالة الصلاحيات'),
+          ),
+          const SizedBox(height: 12),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text('لا نطلب صلاحيات غير مرتبطة بوظيفة فعلية مثل الوصول الشامل للملفات أو جهات الاتصال أو الميكروفون. صلاحيات النظام والمشغّل المحمية لا يمكن اكتسابها بإضافتها إلى AndroidManifest؛ يمنحها النظام أو المشغّل وفق شروطه.'),
+            ),
+          ),
+        ],
+      );
+
   Widget _hardwarePage() => ListView(
         padding: const EdgeInsets.all(18),
         children: [
@@ -877,6 +1158,20 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
               _deviceIdentity['radioVersion']?.toString() ?? 'غير متاح', Colors.purpleAccent),
           _statusTile(Icons.android, 'إصدار Android / SDK',
               '${_deviceIdentity['androidVersion'] ?? 'غير متاح'} / ${_deviceIdentity['sdk'] ?? 'غير متاح'}', Colors.tealAccent),
+          _statusTile(Icons.settings_suggest, 'إمكانات منصة Android',
+              'Telephony: ${_platformCapabilities['hasTelephonyFeature'] == true ? 'متاح' : 'غير متاح'} · Subscription: ${_platformCapabilities['hasSubscriptionService'] == true ? 'متاح' : 'غير متاح'}',
+              Colors.lightBlueAccent),
+          _statusTile(Icons.admin_panel_settings, 'صلاحيات الإصلاح',
+              'APN write: ${_platformCapabilities['canWriteApnSettings'] == true ? 'مصرّح' : 'محجوب'} · Radio/IMS privileged: غير متاح للتطبيق العادي',
+              Colors.orangeAccent),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Toolkit Moto مصمم للعمل دون Root. راجع تبويب الصلاحيات لمعرفة الأذونات الرسمية المتاحة وطلبها عند الحاجة؛ صلاحيات النظام والمشغّل لا يمنحها التطبيق لنفسه.',
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           Text('هوية قطعة SIM الوسيطة', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
@@ -974,7 +1269,74 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           OutlinedButton.icon(
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
-            label: const Text('طلب أذونات تشخيص الشريحة والشبكة'),
+            label: const Text('طلب إذن قراءة حالة الهاتف'),
+          ),
+        ],
+        const SizedBox(height: 10),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: _activationBusy ? null : _runActivationAssistant,
+          icon: _activationBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.auto_fix_high),
+          label: Text(_activationBusy ? 'المحرك يحلل حالة الهاتف...' : 'الفحص الذكي والإصلاح الموجّه'),
+        ),
+        if (_activationAssessment != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('نتيجة محرك التفعيل الذكي',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(_activationAssessment!.headline),
+                  const Divider(),
+                  ..._activationAssessment!.findings.map((finding) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.circle, size: 9, color: _severityColor(finding.severity)),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(finding.title,
+                                style: const TextStyle(fontWeight: FontWeight.bold))),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(finding.detail),
+                        if (finding.actions.isNotEmpty)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: finding.actions.map((action) => TextButton(
+                              onPressed: _activationBusy ? null : () => _runRepairAction(action),
+                              child: Text(_repairActionLabel(action)),
+                            )).toList(growable: false),
+                          ),
+                      ],
+                    ),
+                  )),
+                  const Divider(),
+                  Text('إجراءات آمنة ينفذها التطبيق تلقائياً',
+                      style: Theme.of(context).textTheme.titleSmall),
+                  ..._activationAssessment!.automaticActions.map((item) =>
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text('• $item'),
+                      )),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'الإجراءات التي تغيّر إعدادات النظام أو تحتاج صلاحية مشغّل/نظام تُعرض كخطوات منفصلة؛ لا يعلن المحرك نجاح التفعيل دون قراءة تحقق جديدة.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 10),
