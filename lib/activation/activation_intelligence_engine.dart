@@ -55,7 +55,7 @@ class ActivationIntelligenceEngine {
   ActivationAssessment assess({
     required bool diagnosticsAvailable,
     required bool phonePermissionGranted,
-    required bool simPresent,
+    required bool? simPresent,
     required String simState,
     required String serviceState,
     required String dataNetworkType,
@@ -76,7 +76,7 @@ class ActivationIntelligenceEngine {
       return _assessment(findings, 'التشخيص غير مكتمل؛ امنح الإذن ثم أعد الفحص.');
     }
 
-    if (!simPresent || simState.toUpperCase().contains('ABSENT') ||
+    if (simPresent == false || simState.toUpperCase().contains('ABSENT') ||
         simState.contains('غير موجود')) {
       findings.add(const ActivationFinding(
         code: 'SIM_NOT_DETECTED',
