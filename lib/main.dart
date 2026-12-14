@@ -202,6 +202,8 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   Map<String, dynamic> _deviceIdentity = const {};
   Map<String, dynamic> _platformCapabilities = const {};
+  Map<String, dynamic> _privilegeStatus = const {};
+  bool _privilegeCheckBusy = false;
   bool _deviceIdentityBusy = false;
   bool _busy = false;
   String _operation = 'لم تبدأ قراءة الشريحة بعد';
@@ -291,6 +293,36 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
       });
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestPrivilegeCheck() async {
+    if (_privilegeCheckBusy) return;
+    setState(() => _privilegeCheckBusy = true);
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'requestRootAccessStatus',
+      );
+      if (!mounted) return;
+      setState(() {
+        _privilegeStatus = result ?? const {};
+        final status = _privilegeStatus['rootStatus'];
+        _operation = status == 'granted'
+            ? 'تم التحقق من موافقة Root الحالية.'
+            : status == 'denied'
+                ? 'مدير Root رفض الإذن أو لم يمنحه.'
+                : status == 'root_manager_not_found'
+                    ? 'لم يتم العثور على مدير Root؛ التطبيق لا يستطيع إنشاء Root بنفسه.'
+                    : 'لم تتوفر صلاحية Root؛ راجع حالة الجهاز.';
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر التحقق من Root: ${error.message ?? error.code}');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _operation = 'نسخة Android الأصلية لا تحتوي على فاحص Root بعد.');
+    } finally {
+      if (mounted) setState(() => _privilegeCheckBusy = false);
     }
   }
 
@@ -995,6 +1027,35 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           _statusTile(Icons.admin_panel_settings, 'صلاحيات الإصلاح',
               'APN write: ${_platformCapabilities['canWriteApnSettings'] == true ? 'مصرّح' : 'محجوب'} · Radio/IMS privileged: غير متاح للتطبيق العادي',
               Colors.orangeAccent),
+          _statusTile(Icons.admin_panel_settings, 'وضع إدارة الجهاز',
+              _privilegeStatus['isDeviceOwner'] == true ? 'Device Owner مفعّل' : 'ليس Device Owner',
+              _privilegeStatus['isDeviceOwner'] == true ? Colors.greenAccent : Colors.orangeAccent),
+          _statusTile(Icons.terminal, 'صلاحية Root',
+              switch (_privilegeStatus['rootStatus']) {
+                'granted' => 'مصرّح بها من مدير Root',
+                'denied' => 'تم رفض الإذن',
+                'root_manager_not_found' => 'لا يوجد مدير Root مكتشف',
+                'timeout' => 'انتهت مهلة فحص Root',
+                null => 'لم يتم فحصها بعد',
+                _ => 'غير متاحة أو لم تُمنح',
+              },
+              _privilegeStatus['rootStatus'] == 'granted' ? Colors.greenAccent : Colors.orangeAccent),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'فحص Root يطلب موافقة مدير الصلاحيات المثبت مسبقاً، وينفذ اختبار هوية فقط. لا يستطيع Toolkit Moto منح نفسه Root أو فتح ملفات النظام على جهاز غير مروّت. لا تُعدّل ملفات النظام قبل النسخ الاحتياطي ومعرفة الملف والغرض من تغييره.',
+              ),
+            ),
+          ),
+          FilledButton.icon(
+            onPressed: _privilegeCheckBusy ? null : _requestPrivilegeCheck,
+            icon: _privilegeCheckBusy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.security),
+            label: Text(_privilegeCheckBusy ? 'جارٍ طلب/فحص الصلاحية...' : 'طلب موافقة Root وفحص صلاحيات النظام'),
+          ),
+          const SizedBox(height: 10),
           const SizedBox(height: 16),
           Text('هوية قطعة SIM الوسيطة', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
