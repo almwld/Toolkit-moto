@@ -10,6 +10,18 @@ The native `getDeviceIdentity` method returns only Android-exposed handset field
 
 The Hardware screen lists SIM/UICC/eUICC, network registration, operator, APN, network-mode/VoLTE, STK, and adapter Configure categories with their access boundaries. The user-reported marking `ZL8322XBG3` is shown as unverified. Manufacturer and full commercial product model are explicitly shown as unknown rather than fabricated. Identifying that accessory requires a vendor-provided ID/SDK, an exposed USB/Bluetooth identity, or verified physical/product documentation.
 
+## Official Android permission model
+
+The Permission Center uses the native MethodChannel methods `getPermissionInventory`, `requestPhoneStatePermission`, and `requestNetworkDiagnosticsPermission`.
+
+- `READ_PHONE_STATE` is requested on its own as the core SIM diagnostics permission.
+- `ACCESS_COARSE_LOCATION` is optional and requested separately. Denying it does not make the core phone-state permission appear denied.
+- APN write access and carrier privileges are inspected as system/carrier grants; declaring a manifest permission does not grant them.
+- Device Owner is displayed only when Android reports that the app is already provisioned as device owner.
+- Root and bootloader unlocking are not required for the standard feature set. No arbitrary shell or hidden-API fallback is used.
+
+Only permissions tied to an implemented feature should be requested. Broad storage, contacts, microphone, notification, and Accessibility permissions are not requested without a concrete feature and user-facing explanation.
+
 ## Android telephony bridge
 
 Flutter communicates with the Android host over the MethodChannel:
