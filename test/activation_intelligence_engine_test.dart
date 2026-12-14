@@ -43,6 +43,25 @@ void main() {
         contains(RepairAction.inspectApnSettings));
   });
 
+  test('does not treat an unknown SIM state as an absent card', () {
+    final result = engine.assess(
+      diagnosticsAvailable: true,
+      phonePermissionGranted: true,
+      simPresent: null,
+      simState: 'SIM_STATE_UNKNOWN',
+      serviceState: 'مسجل على الشبكة',
+      dataNetworkType: 'LTE',
+      dataState: 'CONNECTED',
+      carrier: 'Carrier',
+      hasActiveSubscription: true,
+    );
+
+    expect(result.findings.map((finding) => finding.code),
+        contains('NETWORK_REGISTERED'));
+    expect(result.findings.map((finding) => finding.code),
+        isNot(contains('SIM_NOT_DETECTED')));
+  });
+
   test('requires permission before diagnosing', () {
     final result = engine.assess(
       diagnosticsAvailable: false,
