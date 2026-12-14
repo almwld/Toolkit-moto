@@ -62,6 +62,8 @@ jobs:
           sed -i 's/id "com.android.application" version "[^"]*"/id "com.android.application" version "8.11.1"/' android/settings.gradle
           sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "2.2.20"/' android/settings.gradle
           sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.14.3-all.zip/' android/gradle/wrapper/gradle-wrapper.properties
+          # Prefer Google-hosted Maven Central mirror to avoid transient Maven Central HTTP 429 throttling.
+          sed -i '/repositories {/a\        maven { url "https://maven-central.storage-download.googleapis.com/maven2" }' android/settings.gradle android/build.gradle
           mkdir -p android/app/src/main/kotlin/com/toolkitmoto/toolkit_moto
           cp /tmp/toolkit-moto-native/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           cp /tmp/toolkit-moto-native/MainActivity.kt android/app/src/main/kotlin/com/toolkitmoto/toolkit_moto/MainActivity.kt
