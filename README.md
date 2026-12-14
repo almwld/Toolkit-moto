@@ -74,3 +74,8 @@ flutter test
 The app includes an evidence-based activation assistant that evaluates SIM readiness, cellular registration, and mobile-data state independently. It deliberately does not recommend APN changes to fix a failed cellular registration. The assistant can refresh diagnostics and open supported Android settings pages; carrier provisioning, privileged radio changes, IMS internals, and SIM identity writes remain blocked unless the OS/vendor/carrier explicitly authorizes them.
 
 Android platform capability reporting is version-aware and reports telephony/subscription availability, settings entry points, carrier privileges, and whether the app has APN-write authorization. The app does not attempt hidden API or root workarounds.
+
+
+## Optional privileged-device capability check
+
+The hardware page can request a user-approved, read-only Root identity check through an already-installed root manager and detect Android Device Owner status. Toolkit Moto cannot grant itself root, unlock the bootloader, or turn an ordinary app into a system app. A successful check only proves that the root manager authorized the identity probe; system-file editing must be implemented as a separate, explicit, backed-up operation for a known target file.
