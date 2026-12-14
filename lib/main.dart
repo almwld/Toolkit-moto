@@ -203,6 +203,8 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   Map<String, dynamic> _deviceIdentity = const {};
   Map<String, dynamic> _platformCapabilities = const {};
   Map<String, dynamic> _privilegeStatus = const {};
+  Map<String, dynamic> _permissionInventory = const {};
+  bool _permissionInventoryBusy = false;
   bool _privilegeCheckBusy = false;
   bool _deviceIdentityBusy = false;
   bool _busy = false;
@@ -219,6 +221,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshDiagnostics();
       _refreshDeviceIdentity();
+      _refreshPermissionInventory();
     });
   }
 
@@ -233,6 +236,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshDiagnostics();
+      _refreshPermissionInventory();
     }
   }
 
@@ -354,14 +358,33 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _refreshPermissionInventory() async {
+    if (_permissionInventoryBusy) return;
+    setState(() => _permissionInventoryBusy = true);
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>('getPermissionInventory');
+      if (!mounted) return;
+      setState(() => _permissionInventory = result ?? const {});
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = 'تعذر قراءة الصلاحيات: ${error.message ?? error.code}');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _operation = 'فاحص الصلاحيات غير موجود في هذا البناء.');
+    } finally {
+      if (mounted) setState(() => _permissionInventoryBusy = false);
+    }
+  }
+
   Future<void> _requestPermission() async {
     try {
       final granted = await _channel.invokeMethod<bool>('requestPhoneStatePermission') ?? false;
       if (!mounted) return;
+      await _refreshPermissionInventory();
       if (granted) {
         await _refreshDiagnostics();
       } else {
-        setState(() => _operation = 'لم يتم منح إذن حالة الهاتف');
+        setState(() => _operation = 'لم يتم منح إذن قراءة حالة الهاتف.');
       }
     } on PlatformException catch (error) {
       if (!mounted) return;
@@ -369,6 +392,24 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
     } on MissingPluginException {
       if (!mounted) return;
       setState(() => _operation = 'طبقة Android الأصلية غير مدمجة بعد');
+    }
+  }
+
+  Future<void> _requestNetworkDiagnosticsPermission() async {
+    try {
+      final granted = await _channel.invokeMethod<bool>('requestNetworkDiagnosticsPermission') ?? false;
+      if (!mounted) return;
+      await _refreshPermissionInventory();
+      setState(() => _operation = granted
+          ? 'تم منح إذن الموقع التقريبي الاختياري لتوسيع تشخيص الشبكة.'
+          : 'لم يتم منح إذن الموقع التقريبي؛ ستظل وظائف التشخيص الأساسية متاحة.');
+      await _refreshDiagnostics();
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _operation = error.message ?? 'تعذر طلب إذن تشخيص الشبكة.');
+    } on MissingPluginException {
+      if (!mounted) return;
+      setState(() => _operation = 'طلب الإذن الاختياري غير متاح في هذا البناء.');
     }
   }
 
@@ -429,7 +470,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage(), _imsiPage(), _hardwarePage()];
+    final pages = [_modesPage(), _configurationPage(), _diagnosticsPage(), _repairPage(), _imsiPage(), _hardwarePage(), _permissionsPage()];
     return Scaffold(
       appBar: AppBar(
         leading: const Padding(
@@ -456,6 +497,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'إصلاح الشريحة'),
           NavigationDestination(icon: Icon(Icons.fingerprint), label: 'IMSI'),
           NavigationDestination(icon: Icon(Icons.memory), label: 'القطعة'),
+          NavigationDestination(icon: Icon(Icons.admin_panel_settings_outlined), label: 'الصلاحيات'),
         ],
       ),
     );
@@ -737,7 +779,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           OutlinedButton.icon(
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
-            label: const Text('منح أذونات قراءة حالة الشريحة والشبكة'),
+            label: const Text('منح إذن قراءة حالة الهاتف'),
           ),
         ],
         const SizedBox(height: 12),
@@ -1000,6 +1042,75 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
         ],
       );
 
+  Widget _permissionsPage() => ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text('إدارة صلاحيات Android', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          const Text('يطلب Toolkit Moto الصلاحيات الرسمية عند الحاجة فقط. لا يحتاج التطبيق إلى Root أو فتح Bootloader، ورفض الإذن الاختياري لا يعطّل التشخيص الأساسي.'),
+          const SizedBox(height: 14),
+          _statusTile(Icons.phone_android, 'قراءة حالة الهاتف (READ_PHONE_STATE)',
+              _permissionInventory['phoneStateGranted'] == true ? 'ممنوح' : 'غير ممنوح',
+              _permissionInventory['phoneStateGranted'] == true ? Colors.greenAccent : Colors.orangeAccent),
+          _statusTile(Icons.location_on_outlined, 'الموقع التقريبي لتوسيع تشخيص الشبكة',
+              _permissionInventory['coarseLocationGranted'] == true ? 'ممنوح' : 'غير ممنوح — اختياري',
+              _permissionInventory['coarseLocationGranted'] == true ? Colors.greenAccent : Colors.blueGrey),
+          _statusTile(Icons.notifications_none, 'الإشعارات',
+              _permissionInventory['notificationsApplicable'] == true
+                  ? (_permissionInventory['notificationsGranted'] == true ? 'ممنوحة' : 'غير ممنوحة')
+                  : 'لا يتطلب إذناً وقت التشغيل في هذا الإصدار',
+              _permissionInventory['notificationsGranted'] == true ? Colors.greenAccent : Colors.blueGrey),
+          _statusTile(Icons.settings_ethernet, 'تعديل APN',
+              _permissionInventory['apnWriteGranted'] == true ? 'مصرّح من النظام' : 'محجوب — يستخدم التطبيق شاشة إعدادات Android',
+              _permissionInventory['apnWriteGranted'] == true ? Colors.greenAccent : Colors.orangeAccent),
+          _statusTile(Icons.sim_card, 'امتيازات المشغّل (Carrier Privileges)',
+              _permissionInventory['carrierPrivileges'] == true ? 'ممنوحة لهذه الشريحة' : 'غير ممنوحة',
+              _permissionInventory['carrierPrivileges'] == true ? Colors.greenAccent : Colors.blueGrey),
+          _statusTile(Icons.admin_panel_settings, 'Device Owner',
+              _permissionInventory['deviceOwner'] == true ? 'التطبيق مسؤول الجهاز' : 'غير مفعّل',
+              _permissionInventory['deviceOwner'] == true ? Colors.greenAccent : Colors.blueGrey),
+          _statusTile(Icons.memory, 'دعم الهاتف',
+              _permissionInventory['hasTelephony'] == true ? 'خدمات الهاتف متاحة' : 'لا توجد ميزة اتصال خلوي',
+              _permissionInventory['hasTelephony'] == true ? Colors.greenAccent : Colors.orangeAccent),
+          _statusTile(Icons.verified_user_outlined, 'Root',
+              'غير مطلوب — يعمل التطبيق بالواجهات الرسمية دون Root',
+              Colors.greenAccent),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _permissionInventory['phoneStateGranted'] == true ? null : _requestPermission,
+            icon: const Icon(Icons.security),
+            label: const Text('طلب إذن قراءة حالة الهاتف'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _permissionInventory['coarseLocationGranted'] == true
+                ? null
+                : _requestNetworkDiagnosticsPermission,
+            icon: const Icon(Icons.location_searching),
+            label: const Text('طلب إذن الموقع التقريبي الاختياري'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _channel.invokeMethod<bool>('openAppDetailsSettings'),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('فتح إعدادات صلاحيات التطبيق'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _permissionInventoryBusy ? null : _refreshPermissionInventory,
+            icon: const Icon(Icons.refresh),
+            label: Text(_permissionInventoryBusy ? 'جارٍ تحديث الصلاحيات...' : 'تحديث حالة الصلاحيات'),
+          ),
+          const SizedBox(height: 12),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text('لا نطلب صلاحيات غير مرتبطة بوظيفة فعلية مثل الوصول الشامل للملفات أو جهات الاتصال أو الميكروفون. صلاحيات النظام والمشغّل المحمية لا يمكن اكتسابها بإضافتها إلى AndroidManifest؛ يمنحها النظام أو المشغّل وفق شروطه.'),
+            ),
+          ),
+        ],
+      );
+
   Widget _hardwarePage() => ListView(
         padding: const EdgeInsets.all(18),
         children: [
@@ -1153,7 +1264,7 @@ class _ToolkitHomeState extends State<ToolkitHome> with WidgetsBindingObserver {
           OutlinedButton.icon(
             onPressed: _requestPermission,
             icon: const Icon(Icons.security),
-            label: const Text('طلب أذونات تشخيص الشريحة والشبكة'),
+            label: const Text('طلب إذن قراءة حالة الهاتف'),
           ),
         ],
         const SizedBox(height: 10),
