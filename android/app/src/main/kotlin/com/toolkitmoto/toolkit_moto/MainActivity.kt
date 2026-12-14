@@ -134,9 +134,6 @@ class MainActivity : FlutterActivity() {
      */
     private fun readPermissionInventory(): Map<String, Any?> {
         val telephony = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
-        val notificationPermission = if (Build.VERSION.SDK_INT >= 33) {
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        } else true
         val isDeviceOwner = runCatching {
             (getSystemService(DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager)
                 .isDeviceOwnerApp(packageName)
@@ -146,14 +143,11 @@ class MainActivity : FlutterActivity() {
             "phoneStateGranted" to hasPhoneStatePermission(),
             "coarseLocationGranted" to hasNetworkDiagnosticsPermission(),
             "fineLocationGranted" to (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED),
-            "notificationsApplicable" to (Build.VERSION.SDK_INT >= 33),
-            "notificationsGranted" to notificationPermission,
             "apnWriteGranted" to (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.WRITE_APN_SETTINGS") == PackageManager.PERMISSION_GRANTED),
             "carrierPrivileges" to runCatching { telephony?.hasCarrierPrivileges() == true }.getOrDefault(false),
             "deviceOwner" to isDeviceOwner,
             "hasTelephony" to packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
             "rootRequired" to false,
-            "rootAvailable" to false
         )
     }
 
